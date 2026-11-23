@@ -97,6 +97,7 @@ import com.minres.scviewer.database.ui.swt.WaveformViewFactory;
 import com.minres.scviewer.e4.application.AppModelId;
 import com.minres.scviewer.e4.application.internal.util.ViewerSettings;
 import com.minres.scviewer.e4.application.internal.util.DatabaseSessionManager;
+import com.minres.scviewer.e4.application.internal.util.LoadingPanel;
 import com.minres.scviewer.e4.application.Messages;
 import com.minres.scviewer.e4.application.internal.status.WaveStatusBarControl;
 import com.minres.scviewer.e4.application.preferences.PreferenceConstants;
@@ -236,6 +237,8 @@ public class WaveformViewer implements IPreferenceChangeListener, DisposeListene
 
 	private SashForm middleSash = null;
 
+	private LoadingPanel waveformLoading;
+
 	/**
 	 * Creates the composite.
 	 *
@@ -277,7 +280,8 @@ public class WaveformViewer implements IPreferenceChangeListener, DisposeListene
 		ctx.set(Composite.class, right);
 		detailsView = ContextInjectionFactory.make(TransactionDetails.class, ctx);
 
-		waveformPane = factory.createPanel(middleTop);
+		waveformLoading = new LoadingPanel(middleTop, "Loading files\u2026");
+		waveformPane = factory.createPanel(waveformLoading.content());
 
 		ctx.set(Composite.class, middleBottom);
 		transactionList = ContextInjectionFactory.make(TransactionListView.class, ctx);
@@ -577,12 +581,14 @@ public class WaveformViewer implements IPreferenceChangeListener, DisposeListene
 		setSelection(null);
 		waveformPane.getStreamList().clear();
 		waveformPane.update();
+		waveformLoading.setLoading(true);
 		final Map<String, String> requestedState = state == null ? Map.of() : new HashMap<>(state);
 		final String requestedConfig = partConfig;
 		partConfig = "";
 		IWaveformDb requested = sessions.load(filesToLoad, delay, result -> {
 			IWaveformDb current = sessions.database();
 			if (isViewerDisposed()) return;
+			waveformLoading.setLoading(false);
 			if (!result.isOK()) {
 				MessageDialog.openWarning(myParent.getShell(), "Error loading database", result.getMessage());
 				ePartService.hidePart(myPart, true);
