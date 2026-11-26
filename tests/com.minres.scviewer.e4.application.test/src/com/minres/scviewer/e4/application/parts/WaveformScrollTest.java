@@ -877,4 +877,67 @@ public class WaveformScrollTest {
         } finally { release.countDown(); }
     }
 
+
+    private String rulerTime(long time) {
+        try {
+            var format = canvas.getClass().getDeclaredMethod("formatRulerTime", long.class);
+            format.setAccessible(true);
+            return (String) format.invoke(canvas, time);
+        } catch (ReflectiveOperationException e) { throw new AssertionError(e); }
+    }
+
+    private void selectRulerUnit(org.eclipse.swt.widgets.Menu menu, int index) {
+        for (var item : menu.getItems()) item.setSelection(false);
+        menu.getItem(index).setSelection(true);
+        menu.getItem(index).notifyListeners(SWT.Selection, new Event());
+    }
+
+    @Test public void rulerMenuSelectsFixedUnitsWithoutChangingZoomCursorOrStatusFormatting() {
+        var menu = (org.eclipse.swt.widgets.Menu) field(canvas, "rulerMenu");
+        assertEquals(List.of("Auto", "fs", "ps", "ns", "us", "ms", "s"),
+                java.util.Arrays.stream(menu.getItems()).map(org.eclipse.swt.widgets.MenuItem::getText).toList());
+        var zoom = view.getWaveformZoom();
+        long cursor = view.getCursorTime();
+        long scale = zoom.getScale();
+        long baseline = zoom.getMinVisibleTime();
+        String status = zoom.timeToString(1500000L);
+        assertEquals(status, rulerTime(1500000L));
+        String[] expected = {"1500000fs", "1500ps", "1.5ns", "0.0015us", "0.0000015ms", "0.0000000015s"};
+        for (int unit = 0; unit < expected.length; unit++) {
+            selectRulerUnit(menu, unit + 1);
+            assertEquals(expected[unit], rulerTime(1500000L));
+            assertEquals(cursor, view.getCursorTime());
+            assertEquals(scale, zoom.getScale());
+            assertEquals(baseline, zoom.getMinVisibleTime());
+            assertEquals(status, zoom.timeToString(1500000L));
+        }
+        assertEquals("0.000000000000001s", rulerTime(1L));
+        view.setMaxTime(100000000000L);
+        zoom.setScale(scale * 10);
+        assertEquals("0.0000000015s", rulerTime(1500000L));
+        selectRulerUnit(menu, 0);
+        assertEquals(zoom.timeToString(1500000L), rulerTime(1500000L));
+    }
+
+    @Test public void rulerContextMenuDoesNotReplaceTheWaveformContextMenuAndIsDisposedWithTheView() {
+        var standard = new org.eclipse.swt.widgets.Menu(canvas);
+        canvas.setMenu(standard);
+        var ruler = (org.eclipse.swt.widgets.Menu) field(canvas, "rulerMenu");
+        Point screen = canvas.toDisplay(20, 10);
+        Event event = new Event(); event.x = screen.x; event.y = screen.y; event.doit = true;
+        canvas.notifyListeners(SWT.MenuDetect, event);
+        assertFalse("Ruler clicks suppress the track popup", event.doit);
+        assertSame(standard, canvas.getMenu());
+        assertTrue(ruler.getItem(0).getSelection());
+        ruler.setVisible(false);
+        screen = canvas.toDisplay(20, (int) field(canvas, "rulerHeight") + 10);
+        event = new Event(); event.x = screen.x; event.y = screen.y; event.doit = true;
+        canvas.notifyListeners(SWT.MenuDetect, event);
+        assertTrue("Track clicks retain their usual context menu", event.doit);
+        assertSame(standard, canvas.getMenu());
+        shell.dispose();
+        assertTrue(ruler.isDisposed());
+        standard.dispose();
+    }
+
 }

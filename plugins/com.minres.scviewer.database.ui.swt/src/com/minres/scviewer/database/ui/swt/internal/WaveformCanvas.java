@@ -8,6 +8,7 @@
  *******************************************************************************/
 package com.minres.scviewer.database.ui.swt.internal;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -30,6 +31,8 @@ import org.eclipse.swt.graphics.Rectangle;
 import org.eclipse.swt.widgets.Canvas;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Event;
+import org.eclipse.swt.widgets.Menu;
+import org.eclipse.swt.widgets.MenuItem;
 import org.eclipse.swt.widgets.ScrollBar;
 
 import com.google.common.collect.Lists;
@@ -87,6 +90,10 @@ public class WaveformCanvas extends Canvas implements IWaveformZoom{
 	IWaveformStyleProvider styleProvider;
 
 	private int scaleMagnitude = 6;
+
+    private int rulerUnit = -1;
+
+    private final Menu rulerMenu;
 
 	private long scaleFactor = Constants.POWERS_OF_TEN[scaleMagnitude];
 
@@ -169,7 +176,45 @@ public class WaveformCanvas extends Canvas implements IWaveformZoom{
 		painterList.add(marker);
 		cursorPainters.add(marker);
 		wave2painterMap=new HashMap<>();
+        rulerMenu = createRulerMenu();
+        addListener(SWT.MenuDetect, event -> {
+            if (event.detail == SWT.MENU_KEYBOARD) return;
+            Point point = toControl(event.x, event.y);
+            if (point.y >= 0 && point.y < rulerHeight && getClientArea().contains(point)) {
+                event.doit = false;
+                rulerMenu.setLocation(event.x, event.y);
+                rulerMenu.setVisible(true);
+            }
+        });
+        addDisposeListener(event -> { if (!rulerMenu.isDisposed()) rulerMenu.dispose(); });
 	}
+
+    private Menu createRulerMenu() {
+        Menu menu = new Menu(this);
+        for (int unit = -1; unit < Constants.UNIT_STRING.length; unit++) {
+            int selectedUnit = unit;
+            MenuItem item = new MenuItem(menu, SWT.RADIO);
+            item.setText(unit < 0 ? "Auto" : Constants.UNIT_STRING[unit]);
+            item.setSelection(unit == rulerUnit);
+            item.addListener(SWT.Selection, event -> {
+                if (item.getSelection()) {
+                    rulerUnit = selectedUnit;
+                    redraw();
+                }
+            });
+        }
+        menu.addListener(SWT.Show, event -> {
+            for (int i = 0; i < menu.getItemCount(); i++) menu.getItem(i).setSelection(i == rulerUnit + 1);
+        });
+        return menu;
+    }
+
+    String formatRulerTime(long time) {
+        if (rulerUnit < 0) return timeToString(time);
+        // Preserve small tick values even when the selected unit is much larger.
+        return BigDecimal.valueOf(time).divide(BigDecimal.valueOf(Constants.UNIT_MULTIPLIER[rulerUnit]))
+                .stripTrailingZeros().toPlainString() + Constants.UNIT_STRING[rulerUnit];
+    }
 
 	public void addCursoPainter(CursorPainter cursorPainter){
 		painterList.add(cursorPainter);

@@ -115,10 +115,10 @@ public class SignalHoverTest {
     @Test public void hoverUsesThePointerTimeWithScrollOffsetAndZoomAndDoesNotChangeTheCursorValue() throws Exception {
         var track = new TrackEntry(signal(), null);
         track.currentValue = "value at the main cursor";
-        assertEquals("Signed decimal: 1\nUnsigned decimal: 1\nHexadecimal: 0x1\nOctal: 0o1", hover(track, 4)); // time 140
-        assertEquals("Signed decimal: -1\nUnsigned decimal: 255\nHexadecimal: 0xFF\nOctal: 0o377", hover(track, 5)); // exact transition at 150
-        assertEquals("Signed decimal: -1\nUnsigned decimal: 255\nHexadecimal: 0xFF\nOctal: 0o377", hover(track, 9)); // time 190
-        assertEquals("Signed decimal: 2\nUnsigned decimal: 2\nHexadecimal: 0x2\nOctal: 0o2", hover(track, 10)); // time 200
+        assertEquals("signed: 1\nunsigned: 1\nhex: 0x1\noct: 0o1", hover(track, 4)); // time 140
+        assertEquals("signed: -1\nunsigned: 255\nhex: 0xFF\noct: 0o377", hover(track, 5)); // exact transition at 150
+        assertEquals("signed: -1\nunsigned: 255\nhex: 0xFF\noct: 0o377", hover(track, 9)); // time 190
+        assertEquals("signed: 2\nunsigned: 2\nhex: 0x2\noct: 0o2", hover(track, 10)); // time 200
         assertEquals("Value: ---", hover(track, -1)); // no value before the recording starts
         assertEquals("value at the main cursor", track.currentValue);
     }
@@ -128,11 +128,11 @@ public class SignalHoverTest {
         var track = new TrackEntry(source, null);
         for (TrackEntry.ValueDisplay format : TrackEntry.ValueDisplay.values()) {
             track.valueDisplay = format;
-            assertEquals("Signed decimal: -1\nUnsigned decimal: 255\nHexadecimal: 0xFF\nOctal: 0o377", hover(track, 5));
+            assertEquals("signed: -1\nunsigned: 255\nhex: 0xFF\noct: 0o377", hover(track, 5));
         }
         var combined = new CombinedBitVectorWaveform("combined", List.of(
                 new CombinedBitVectorWaveform.SourceBit(source, 1), new CombinedBitVectorWaveform.SourceBit(source, 0)));
-        assertEquals("Signed decimal: -1\nUnsigned decimal: 3\nHexadecimal: 0x3\nOctal: 0o3", hover(new TrackEntry(combined, null), 5));
+        assertEquals("signed: -1\nunsigned: 3\nhex: 0x3\noct: 0o3", hover(new TrackEntry(combined, null), 5));
     }
 
     @Test public void singleBitSignalsAndExpandedBitsNeverCreateAHoverOrLoadEvents() {
@@ -151,14 +151,14 @@ public class SignalHoverTest {
     @Test public void wideAndUnknownVectorsKeepTheirWidthAndFourStateValues() throws Exception {
         var wide = new BitVectorExpansionTest.Signal("wide", 65);
         wide.events.put(100, BitVector.fromString(65, "0" + "1".repeat(64)));
-        assertEquals("Signed decimal: 18446744073709551615\nUnsigned decimal: 18446744073709551615"
-                + "\nHexadecimal: 0xFFFFFFFFFFFFFFFF\nOctal: 0o1777777777777777777777", hover(new TrackEntry(wide, null), 0));
+        assertEquals("signed: 18446744073709551615\nunsigned: 18446744073709551615"
+                + "\nhex: 0xFFFFFFFFFFFFFFFF\noct: 0o1777777777777777777777", hover(new TrackEntry(wide, null), 0));
         var mixed = new BitVectorExpansionTest.Signal("mixed", 8);
         mixed.events.put(100, BitVector.fromString(8, "10xz0011"));
-        assertEquals("Signed decimal: N/A (X/Z)\nUnsigned decimal: N/A (X/Z)\nHexadecimal: 0xX3\nOctal: 0o2X3",
+        assertEquals("signed: N/A (X/Z)\nunsigned: N/A (X/Z)\nhex: 0xX3\noct: 0o2X3",
                 hover(new TrackEntry(mixed, null), 0));
         mixed.events.put(150, BitVector.fromString(8, "zzzzzzzz"));
-        assertEquals("Signed decimal: N/A (X/Z)\nUnsigned decimal: N/A (X/Z)\nHexadecimal: 0xZZ\nOctal: 0oZZZ",
+        assertEquals("signed: N/A (X/Z)\nunsigned: N/A (X/Z)\nhex: 0xZZ\noct: 0oZZZ",
                 hover(new TrackEntry(mixed, null), 5));
     }
 

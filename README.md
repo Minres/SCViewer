@@ -169,3 +169,7 @@ Dark, or choose Classic for SCViewer’s original colours. The choice is saved a
 Colours set under **SCViewer > Waveform view** override the theme; **Restore
 Defaults** returns them to the active theme palette. Native window decorations
 and some platform controls continue to follow the operating system theme.
+
+Right-click the time ruler to choose **Auto** or a fixed unit (**fs**, **ps**,
+**ns**, **us**, **ms**, **s**). A fixed ruler unit stays selected when zooming;
+it changes the labels without changing the recording's time scale or cursor positions.

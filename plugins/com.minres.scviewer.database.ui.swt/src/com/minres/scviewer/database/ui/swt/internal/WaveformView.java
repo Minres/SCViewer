@@ -375,7 +375,7 @@ public class WaveformView implements IWaveformView {
 					waveformCanvas.setFocus();
 					down = true;
 					initialSelected = waveformCanvas.getElementsAt(start);
-				} else if (e.button == 3) {
+				} else if (e.button == 3 && e.y >= waveformCanvas.getRulerHeight()) {
 					Menu topMenu = top.getMenu();
 					if (topMenu != null)
 						topMenu.setVisible(true);

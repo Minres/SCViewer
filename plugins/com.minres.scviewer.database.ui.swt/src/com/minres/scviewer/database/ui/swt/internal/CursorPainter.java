@@ -81,7 +81,7 @@ public class CursorPainter implements IPainter, ICursor {
 				proj.drawLine(x, top, x, area.y+area.height);
 				proj.setBackground(drawColor);
 				proj.setForeground(textColor);
-				proj.drawText(waveCanvas.timeToString(time), x+1, top);
+				proj.drawText(waveCanvas.formatRulerTime(time), x+1, top);
 			}
 		}
 	}	

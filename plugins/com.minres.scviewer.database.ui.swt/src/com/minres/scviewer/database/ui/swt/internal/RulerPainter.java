@@ -61,7 +61,7 @@ public class RulerPainter implements IPainter {
         int maxTextLength=0;
         for (long tickTime = startTickTime; tickTime < endTime; tickTime+= rulerTickMinor) {
             if ((tickTime % rulerTickMajor) == 0) {
-            	Point textSize = gc.textExtent(waveCanvas.timeToString(tickTime));
+                Point textSize = gc.textExtent(waveCanvas.formatRulerTime(tickTime));
             	maxTextLength=textSize.x>maxTextLength?textSize.x:maxTextLength;
             }
         }
@@ -71,7 +71,7 @@ public class RulerPainter implements IPainter {
             int x0Pos = (int) (tickTime/safe_scale_factor) + proj.getTranslation().x;
             if ((tickTime % rulerTickMajor) == 0) {
             	if(drawEvery ||  drawText)
-            		gc.drawText(waveCanvas.timeToString(tickTime), x0Pos, area.y+textY);
+                    gc.drawText(waveCanvas.formatRulerTime(tickTime), x0Pos, area.y+textY);
                 gc.drawLine(x0Pos, area.y+majorTickY, x0Pos,area.y+ bottom);
                 drawText=!drawText;
             } else {
