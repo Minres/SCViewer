@@ -51,6 +51,10 @@ public class StatusBarControl {
     private static StatusBarControl providerOwner;
     private volatile boolean disposed;
     private org.eclipse.swt.widgets.Display display;
+    private IProgressMonitor progressMonitor;
+    private boolean progressStarted;
+    private int displayedWork;
+    private int displayedTotal;
 	
 	/**
 	 * Instantiates a new status bar control.
@@ -89,6 +93,7 @@ public class StatusBarControl {
             providerOwner = null;
         }
         monitors.clear();
+        progressMonitor = null;
 		if (manager != null) {
 			manager.dispose();
 			manager = null;
@@ -142,15 +147,41 @@ public class StatusBarControl {
         com.minres.scviewer.database.ui.UiDispatch.async(display, () -> {
             updatePending.set(false);
             if (disposed || manager == null || manager.getControl().isDisposed()) return;
-            var snapshots = monitors.stream().map(JobProgress::snapshot).filter(p -> !p.done()).toList();
-            IProgressMonitor bar = manager.getProgressMonitor();
-            if (snapshots.isEmpty()) { bar.done(); return; }
-            String title = snapshots.get(0).name();
-            if (snapshots.size() > 1) title += " (+" + (snapshots.size() - 1) + " tasks)";
-            bar.beginTask(title, 1000);
-            int work = (int) snapshots.stream().mapToDouble(p -> p.total() > 0
-                    ? Math.min(1, p.work() / p.total()) * 1000 : 0).average().orElse(0);
-            bar.worked(work);
+            updateProgress(monitors.stream().map(JobProgress::snapshot).filter(p -> !p.done())
+                    .sorted(java.util.Comparator.comparing(JobProgress.Snapshot::name)).toList());
         });
+    }
+
+    /** Apply one aggregate snapshot on the UI thread without restarting each update. */
+    void updateProgress(java.util.List<JobProgress.Snapshot> snapshots) {
+        // JFace returns a fresh stateful wrapper on every getProgressMonitor() call.
+        if (progressMonitor == null) progressMonitor = manager.getProgressMonitor();
+        IProgressMonitor bar = progressMonitor;
+        if (snapshots.isEmpty()) {
+            if (progressStarted) bar.done();
+            progressStarted = false;
+            displayedWork = 0;
+            return;
+        }
+        String title = snapshots.get(0).name();
+        if (snapshots.size() > 1) title += " (+" + (snapshots.size() - 1) + " tasks)";
+        int total = snapshots.stream().anyMatch(p -> p.total() <= 0) ? IProgressMonitor.UNKNOWN : 1000;
+        int work = total == IProgressMonitor.UNKNOWN ? 0 : (int) snapshots.stream()
+                .mapToDouble(p -> Math.max(0, Math.min(1, p.work() / p.total())) * 1000).average().orElse(0);
+        // A changed set of jobs can reduce aggregate progress or change its mode.
+        if (progressStarted && (total != displayedTotal || work < displayedWork)) {
+            bar.done();
+            progressStarted = false;
+        }
+        if (!progressStarted) {
+            bar.beginTask(title, total);
+            progressStarted = true;
+            displayedTotal = total;
+            displayedWork = 0;
+        } else {
+            bar.setTaskName(title);
+        }
+        if (work > displayedWork) bar.worked(work - displayedWork);
+        displayedWork = work;
     }
 }

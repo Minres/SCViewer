@@ -12,6 +12,19 @@ import static org.junit.Assert.*;
 import org.junit.Test;
 
 public class JobProgressTest {
+    @Test public void jobsWithoutProgressDoNotAppearAsActiveTasks() {
+        JobProgress progress = new JobProgress(() -> {});
+        assertTrue(progress.snapshot().done());
+        progress.beginTask("Load Database", 2);
+        assertFalse(progress.snapshot().done());
+        progress.subTask("first.vcd");
+        progress.worked(1);
+        assertEquals("first.vcd", progress.snapshot().name());
+        assertEquals(1, progress.snapshot().work(), 0);
+        progress.done();
+        assertTrue(progress.snapshot().done());
+    }
+
     @Test public void cancellationAndProgressBelongToOneJob() {
         JobProgress first = new JobProgress(() -> {}), second = new JobProgress(() -> {});
         first.beginTask("first", 10); second.beginTask("second", 20);
@@ -21,5 +34,13 @@ public class JobProgressTest {
         assertEquals("second", second.snapshot().name());
         assertEquals(8, second.snapshot().work(), 0);
         assertFalse(new JobProgress(() -> {}).isCanceled());
+    }
+
+    @Test public void unnamedTasksCanBeSortedForDisplay() {
+        JobProgress progress = new JobProgress(() -> {});
+        progress.beginTask(null, 1);
+        assertEquals("", progress.snapshot().name());
+        progress.subTask(null);
+        assertEquals("", progress.snapshot().name());
     }
 }

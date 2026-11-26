@@ -17,14 +17,14 @@ public final class JobProgress extends NullProgressMonitor {
     private String name = "";
     private int total;
     private double work;
-    private boolean done;
+    private boolean done = true;
     public JobProgress(Runnable changed) { this.changed = changed; }
     @Override public void beginTask(String name, int totalWork) {
-        synchronized (this) { this.name = name; total = totalWork; work = 0; done = false; }
+        synchronized (this) { this.name = name == null ? "" : name; total = totalWork; work = 0; done = false; }
         changed.run();
     }
     @Override public void setTaskName(String name) {
-        synchronized (this) { this.name = name; }
+        synchronized (this) { this.name = name == null ? "" : name; }
         changed.run();
     }
     @Override public void subTask(String name) { setTaskName(name); }
