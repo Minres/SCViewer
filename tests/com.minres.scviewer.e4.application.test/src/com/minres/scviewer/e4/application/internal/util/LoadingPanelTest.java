@@ -11,11 +11,16 @@ package com.minres.scviewer.e4.application.internal.util;
 import static org.junit.Assert.*;
 import static org.junit.Assume.assumeTrue;
 
+import java.util.Arrays;
+
+import org.eclipse.jface.dialogs.ProgressIndicator;
+import org.eclipse.jface.resource.JFaceResources;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Label;
+import org.eclipse.swt.widgets.ProgressBar;
 import org.eclipse.swt.widgets.Shell;
 import org.junit.Test;
 
@@ -35,18 +40,36 @@ public class LoadingPanelTest {
             assertTrue(control.isVisible());
             for (int i = 0; i < 2; i++) {
                 panel.setLoading(true);
+                // ProgressIndicator requests a deferred SWT layout.
+                while (display.readAndDispatch()) { }
                 assertFalse(control.isEnabled());
                 assertFalse(control.isVisible());
                 Composite message = (Composite) content.getParent().getChildren()[1];
-                Label label = (Label) message.getChildren()[0];
+                Composite card = (Composite) message.getChildren()[0];
+                Label label = Arrays.stream(card.getChildren()).filter(Label.class::isInstance)
+                        .map(Label.class::cast).filter(l -> l.getText().equals("Loading files\u2026"))
+                        .findFirst().orElseThrow();
                 assertTrue(label.isVisible());
                 assertEquals("Loading files\u2026", label.getText());
+                assertEquals(JFaceResources.getFontRegistry().getBold(JFaceResources.DEFAULT_FONT), label.getFont());
                 assertEquals(display.getSystemColor(SWT.COLOR_WIDGET_BACKGROUND), message.getBackground());
                 assertTrue(label.getBounds().width > 0);
+                ProgressIndicator progress = Arrays.stream(card.getChildren())
+                        .filter(ProgressIndicator.class::isInstance).map(ProgressIndicator.class::cast)
+                        .findFirst().orElseThrow();
+                progress.layout();
+                ProgressBar animated = Arrays.stream(progress.getChildren()).filter(ProgressBar.class::isInstance)
+                        .map(ProgressBar.class::cast).filter(bar -> (bar.getStyle() & SWT.INDETERMINATE) != 0)
+                        .findFirst().orElseThrow();
+                assertTrue(animated.isVisible());
+                panel.setLoading(true);
+                assertTrue(animated.isVisible());
                 panel.setLoading(false);
+                while (display.readAndDispatch()) { }
                 assertTrue(control.isEnabled());
                 assertTrue(control.isVisible());
                 assertFalse(label.isVisible());
+                assertFalse(animated.isVisible());
             }
             shell.dispose();
             panel.setLoading(false);
