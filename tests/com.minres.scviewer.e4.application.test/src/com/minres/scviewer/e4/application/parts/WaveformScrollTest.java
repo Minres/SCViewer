@@ -709,4 +709,172 @@ public class WaveformScrollTest {
         shell.layout(true, true);
         drainEvents(); assertAligned();
     }
+
+    private static com.minres.scviewer.database.tx.ITx relationTransaction(long id,
+            GeneratorExpansionTest.Waveform stream, GeneratorExpansionTest.Waveform generator,
+            List<com.minres.scviewer.database.tx.ITxRelation> incoming,
+            List<com.minres.scviewer.database.tx.ITxRelation> outgoing) {
+        return (com.minres.scviewer.database.tx.ITx) java.lang.reflect.Proxy.newProxyInstance(
+                WaveformScrollTest.class.getClassLoader(), new Class<?>[] {com.minres.scviewer.database.tx.ITx.class},
+                (proxy, method, args) -> {
+                    switch (method.getName()) {
+                    case "getId": return id;
+                    case "equals": return proxy == args[0];
+                    case "hashCode": return System.identityHashCode(proxy);
+                    case "toString": return "transaction " + id;
+                    case "getStream": return stream;
+                    case "getGenerator": return generator;
+                    case "getBeginTime": return id * 10000000L;
+                    case "getEndTime": return id * 10000000L + 5000000;
+                    case "getAttributes": return List.of();
+                    case "getIncomingRelations": return incoming;
+                    case "getOutgoingRelations": return outgoing;
+                    default: throw new AssertionError("Unexpected transaction access: " + method.getName());
+                    }
+                });
+    }
+
+    private static com.minres.scviewer.database.tx.ITxEvent relationEvent(
+            com.minres.scviewer.database.tx.ITx transaction, int row) {
+        return (com.minres.scviewer.database.tx.ITxEvent) java.lang.reflect.Proxy.newProxyInstance(
+                WaveformScrollTest.class.getClassLoader(), new Class<?>[] {com.minres.scviewer.database.tx.ITxEvent.class},
+                (proxy, method, args) -> {
+                    switch (method.getName()) {
+                    case "getTransaction": return transaction;
+                    case "getRowIndex": return row;
+                    case "getTime": return transaction.getBeginTime();
+                    case "getKind": return com.minres.scviewer.database.EventKind.BEGIN;
+                    default: throw new AssertionError("Unexpected event access: " + method.getName());
+                    }
+                });
+    }
+
+    private static class RelationRecording {
+        final GeneratorExpansionTest.Waveform source = new GeneratorExpansionTest.Waveform("source",
+                com.minres.scviewer.database.WaveformType.STREAM);
+        final GeneratorExpansionTest.Waveform target;
+        final GeneratorExpansionTest.Waveform generator = new GeneratorExpansionTest.Waveform("generator",
+                com.minres.scviewer.database.WaveformType.GENERATOR) {
+            @Override public int getRowCount() { return 2; }
+        };
+        final List<com.minres.scviewer.database.tx.ITxRelation> outgoing = new ArrayList<>(), incoming = new ArrayList<>();
+        final com.minres.scviewer.database.tx.ITx sourceTx = relationTransaction(1, source, source.generator("sourceGen"), List.of(), outgoing);
+        final com.minres.scviewer.database.tx.ITx targetTx;
+
+        RelationRecording(java.util.concurrent.CountDownLatch loading, java.util.concurrent.CountDownLatch release) {
+            target = new GeneratorExpansionTest.Waveform("target", com.minres.scviewer.database.WaveformType.STREAM) {
+                @Override public int getRowCount() { return 3; }
+                @Override public com.minres.scviewer.database.IEventList getEvents() {
+                    assertNull("Recording I/O must stay off the UI thread", Display.getCurrent());
+                    if (loading != null) {
+                        loading.countDown();
+                        try { assertTrue("Load was not released", release.await(30, java.util.concurrent.TimeUnit.SECONDS)); }
+                        catch (InterruptedException e) { throw new AssertionError(e); }
+                    }
+                    return events;
+                }
+            };
+            generator.parent = target;
+            target.children.add(generator);
+            targetTx = relationTransaction(2, target, generator, incoming, List.of());
+            // Relations may return another wrapper for the same recorded transaction.
+            var eventTx = relationTransaction(2, target, generator, incoming, List.of());
+            source.events.put(sourceTx.getBeginTime(), relationEvent(sourceTx, 0));
+            target.events.put(eventTx.getBeginTime(), relationEvent(eventTx, 2));
+            generator.events.put(eventTx.getBeginTime(), relationEvent(eventTx, 1));
+            var relation = (com.minres.scviewer.database.tx.ITxRelation) java.lang.reflect.Proxy.newProxyInstance(
+                    getClass().getClassLoader(), new Class<?>[] {com.minres.scviewer.database.tx.ITxRelation.class},
+                    (proxy, method, args) -> {
+                        switch (method.getName()) {
+                        case "getSource": return sourceTx;
+                        case "getTarget": return targetTx;
+                        case "getRelationType": return IWaveformView.NEXT_PREV_IN_STREAM;
+                        default: throw new AssertionError(method.getName());
+                        }
+                    });
+            outgoing.add(relation); incoming.add(relation);
+        }
+    }
+
+    private Object field(Object instance, String name) {
+        try {
+            var field = instance.getClass().getDeclaredField(name);
+            field.setAccessible(true);
+            return field.get(instance);
+        } catch (ReflectiveOperationException e) { throw new AssertionError(e); }
+    }
+
+    private List<org.eclipse.swt.graphics.Rectangle> arrowBounds(String direction) {
+        Object arrows = field(canvas, "arrowPainter");
+        try {
+            var calculate = arrows.getClass().getDeclaredMethod("calculateGeometries");
+            calculate.setAccessible(true); calculate.invoke(arrows);
+        } catch (ReflectiveOperationException e) { throw new AssertionError(e); }
+        return ((List<?>) field(arrows, direction)).stream()
+                .map(link -> (org.eclipse.swt.graphics.Rectangle) field(link, "rectangle")).toList();
+    }
+
+    private List<Integer> arrowRows(String direction) {
+        return arrowBounds(direction).stream().map(rectangle -> rectangle.y).sorted().toList();
+    }
+
+    @Test
+    public void relationArrowsReachAllCopiesAndGeneratorRowsAndKeepTheSelectedSourceOccurrence() throws Exception {
+        RelationRecording recording = new RelationRecording(null, null);
+        TrackEntry source = view.addWaveform(recording.source, -1);
+        TrackEntry sourceCopy = view.addWaveform(recording.source, -1);
+        TrackEntry target = view.addWaveform(recording.target, -1);
+        TrackEntry targetCopy = view.addWaveform(recording.target, -1);
+        target.setExpanded(true);
+        TrackEntry generator = target.waveforms.get(0);
+        TrackEntry generatorCopy = new TrackEntry(recording.generator, null);
+        TrackEntry group = TrackEntry.group("copies", List.of(generatorCopy), null);
+        group.setExpanded(true);
+        view.getStreamList().add(group);
+        view.setMaxTime(100000000L);
+        view.update();
+        view.setSelection(com.minres.scviewer.database.ui.WaveformSelection.of(recording.sourceTx, sourceCopy));
+        waitUntil(() -> arrowBounds("oRect").size() == 4);
+        int ruler = (int) field(canvas, "rulerHeight");
+        assertEquals(java.util.stream.Stream.of(target.vOffset + 40, targetCopy.vOffset + 40,
+                generator.vOffset + 20, generatorCopy.vOffset + 20).map(y -> y + ruler).sorted().toList(), arrowRows("oRect"));
+        var selected = (org.eclipse.swt.graphics.Rectangle) field(field(canvas, "arrowPainter"), "txRectangle");
+        assertEquals(ruler + sourceCopy.vOffset, selected.y);
+
+        group.setExpanded(false); view.update();
+        waitUntil(() -> arrowBounds("oRect").size() == 3);
+        target.setExpanded(false); view.update();
+        waitUntil(() -> arrowBounds("oRect").size() == 2);
+        view.setSelection(com.minres.scviewer.database.ui.WaveformSelection.of(recording.targetTx, targetCopy));
+        waitUntil(() -> arrowBounds("iRect").size() == 2);
+        assertEquals(List.of(ruler + source.vOffset, ruler + sourceCopy.vOffset), arrowRows("iRect"));
+        selected = (org.eclipse.swt.graphics.Rectangle) field(field(canvas, "arrowPainter"), "txRectangle");
+        assertEquals(ruler + targetCopy.vOffset + 40, selected.y);
+    }
+
+    @Test
+    public void relationArrowsWaitForEndpointDataInsteadOfGuessingRowZero() throws Exception {
+        var loading = new java.util.concurrent.CountDownLatch(1);
+        var release = new java.util.concurrent.CountDownLatch(1);
+        RelationRecording recording = new RelationRecording(loading, release);
+        try {
+            TrackEntry source = view.addWaveform(recording.source, -1);
+            TrackEntry target = view.addWaveform(recording.target, -1);
+            view.setMaxTime(100000000L);
+            view.update();
+            view.setSelection(com.minres.scviewer.database.ui.WaveformSelection.of(recording.sourceTx, source));
+            var details = (com.minres.scviewer.database.ui.AsyncTransactionData) field(canvas, "transactionData");
+            waitUntil(() -> {
+                // The test shell is hidden: explicitly drive geometry as a paint would.
+                assertTrue(arrowBounds("oRect").isEmpty());
+                return loading.getCount() == 0 && details.isReady(recording.sourceTx)
+                        && field(field(canvas, "arrowPainter"), "txRectangle") != null;
+            });
+            assertTrue(arrowBounds("oRect").isEmpty());
+            release.countDown();
+            waitUntil(() -> arrowBounds("oRect").size() == 1);
+            assertEquals((int) field(canvas, "rulerHeight") + target.vOffset + 40, arrowBounds("oRect").get(0).y);
+        } finally { release.countDown(); }
+    }
+
 }

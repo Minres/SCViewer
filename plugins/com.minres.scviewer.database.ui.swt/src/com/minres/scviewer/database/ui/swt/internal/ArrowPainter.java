@@ -8,11 +8,13 @@
  *******************************************************************************/
 package com.minres.scviewer.database.ui.swt.internal;
 
-import java.util.Arrays;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedList;
 import java.util.List;
-import java.util.Optional;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Objects;
 
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.Color;
@@ -21,7 +23,6 @@ import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.graphics.Rectangle;
 import org.eclipse.swt.widgets.Display;
 
-import com.minres.scviewer.database.IEvent;
 import com.minres.scviewer.database.IWaveform;
 import com.minres.scviewer.database.RelationType;
 import com.minres.scviewer.database.tx.ITx;
@@ -77,64 +78,74 @@ public class ArrowPainter implements IPainter {
 		}
 	}
 
-	private int getConcurrencyIndex(ITx tx) {
-		IEvent[] eventList = waveCanvas.value(tx.getStream(), tx.getBeginTime());
-		Optional<Integer> res = Arrays.stream(eventList).filter(e -> ((ITxEvent)e).getTransaction()== tx).map(e -> ((ITxEvent)e).getRowIndex()).findFirst();
-		if(res.isPresent() && res.get()>0) {
-			return res.get();
-		} else 			
-			return 0;
-	}
-	
-	private Rectangle getBoundingBox(IWaveformPainter painter, ITx itx, IWaveform stream) {
-		int laneHeight = painter.getHeight() / waveCanvas.rows(stream);
-		//TODO: it needs to take the concurrency index within the current waveform (stream or generator) into account
-		int concIdx=getConcurrencyIndex(itx);
-		int laneOffset = laneHeight * (concIdx>=waveCanvas.rows(stream)?waveCanvas.rows(stream)-1:concIdx);
-		int rulerHeight = waveCanvas.rulerHeight;
-		Rectangle bb = new Rectangle((int) (itx.getBeginTime() / scaleFactor),
-				rulerHeight + painter.getVerticalOffset() + laneOffset,
-				(int) ((itx.getEndTime() - itx.getBeginTime()) / scaleFactor), laneHeight);
-		return bb;
-	}
+    private Rectangle getBoundingBox(StreamPainter painter, ITx transaction) {
+        // Use the same track-specific events and rows as StreamPainter. A generator
+        // has its own concurrency layout, independent of its parent stream.
+        var index = waveCanvas.intervals(painter.getStream());
+        if (index == null) return null;
+        int row = -1;
+        for (ITxEvent event : index.overlapping(transaction.getBeginTime(), transaction.getBeginTime())) {
+            ITx candidate = event.getTransaction();
+            if (candidate == transaction || (candidate.getId() == transaction.getId()
+                    && candidate.getStream() == transaction.getStream())) {
+                row = event.getRowIndex();
+                break;
+            }
+        }
+        if (row < 0) return null;
+        int laneHeight = waveCanvas.styleProvider.getTrackHeight();
+        return new Rectangle((int) (transaction.getBeginTime() / scaleFactor),
+                waveCanvas.rulerHeight + painter.getVerticalOffset() + laneHeight * row,
+                (int) ((transaction.getEndTime() - transaction.getBeginTime()) / scaleFactor), laneHeight);
+    }
 
-	protected boolean calculateGeometries() {
-		iRect.clear();
-		oRect.clear();
-		IWaveformPainter painter = null;
-		if(waveCanvas.currentSelectedTrack != null)
-			painter = waveCanvas.trackAreaPainter.getPainterFor(waveCanvas.currentSelectedTrack);
-		if(painter == null)
-			painter = waveCanvas.wave2painterMap.get(tx.getGenerator());
-		if(painter==null)
-			painter = waveCanvas.wave2painterMap.get(tx.getStream());
-		if (painter == null) { // stream has been added but painter not yet created
-			return true;
-		}
-		Rectangle bb = getBoundingBox(painter, tx, painter instanceof StreamPainter? ((StreamPainter)painter).getStream() : tx.getStream());
-		txRectangle = bb;
-		deriveGeom(waveCanvas.transactionData.get(tx).incoming(), iRect, false);
-		deriveGeom(waveCanvas.transactionData.get(tx).outgoing(), oRect, true);
-		return false;
-	}
+    protected boolean calculateGeometries() {
+        iRect.clear();
+        oRect.clear();
+        txRectangle = null;
+        // The canvas's single-painter lookup deliberately cannot represent copies.
+        // Index all laid-out occurrences; collapsed descendants have no painter.
+        Map<IWaveform, List<StreamPainter>> painters = new HashMap<>();
+        for (IWaveformPainter painter : waveCanvas.trackAreaPainter.trackVerticalOffset.values()) {
+            if (painter instanceof StreamPainter streamPainter)
+                painters.computeIfAbsent(streamPainter.getStream(), key -> new ArrayList<>()).add(streamPainter);
+        }
+        IWaveformPainter selected = waveCanvas.currentSelectedTrack == null ? null
+                : waveCanvas.trackAreaPainter.getPainterFor(waveCanvas.currentSelectedTrack);
+        StreamPainter source = selected instanceof StreamPainter streamPainter ? streamPainter : null;
+        if (source == null) {
+            var occurrences = painters.getOrDefault(tx.getGenerator(), List.of());
+            if (occurrences.isEmpty()) occurrences = painters.getOrDefault(tx.getStream(), List.of());
+            if (!occurrences.isEmpty()) source = occurrences.get(0);
+        }
+        if (source == null) return true;
+        txRectangle = getBoundingBox(source, tx);
+        // Pending waveform data schedules its own refresh. Never guess row zero.
+        if (txRectangle == null) return true;
+        var relations = waveCanvas.transactionData.get(tx);
+        deriveGeom(relations.incoming(), iRect, false, painters);
+        deriveGeom(relations.outgoing(), oRect, true, painters);
+        return false;
+    }
 
-	protected void deriveGeom(Collection<ITxRelation> relations, List<LinkEntry> res, boolean useTarget) {
-		for (ITxRelation iTxRelation : relations) {
-			ITx otherTx = useTarget ? iTxRelation.getTarget() : iTxRelation.getSource();
-			if (otherTx != null && otherTx.getBeginTime() >= 0)
-				for (IWaveform iWaveform : new IWaveform[] { otherTx.getStream(), otherTx.getGenerator() }) {
-					if (waveCanvas.wave2painterMap.containsKey(iWaveform)) {
-						IWaveformPainter painter = waveCanvas.wave2painterMap.get(iWaveform);
-						if (painter != null) {
-							Rectangle bb = getBoundingBox(painter, otherTx,
-									painter instanceof StreamPainter ? ((StreamPainter) painter).getStream()
-											: otherTx.getStream());
-							res.add(new LinkEntry(bb, iTxRelation.getRelationType()));
-						}
-					}
-				}
-		}
-	}
+    private void deriveGeom(Collection<ITxRelation> relations, List<LinkEntry> result, boolean useTarget,
+            Map<IWaveform, List<StreamPainter>> painters) {
+        for (ITxRelation relation : relations) {
+            ITx other = useTarget ? relation.getTarget() : relation.getSource();
+            if (other == null || other.getBeginTime() < 0) continue;
+            addOccurrences(other, relation.getRelationType(), painters.get(other.getStream()), result);
+            if (!Objects.equals(other.getStream(), other.getGenerator()))
+                addOccurrences(other, relation.getRelationType(), painters.get(other.getGenerator()), result);
+        }
+    }
+
+    private void addOccurrences(ITx transaction, RelationType type, List<StreamPainter> painters, List<LinkEntry> result) {
+        if (painters == null) return;
+        for (StreamPainter painter : painters) {
+            Rectangle bounds = getBoundingBox(painter, transaction);
+            if (bounds != null) result.add(new LinkEntry(bounds, type));
+        }
+    }
 
 	@Override
 	public void paintArea(Projection proj, Rectangle clientRect) {
