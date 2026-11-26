@@ -1308,8 +1308,8 @@ public class WaveformView implements IWaveformView {
 		Point size = gc.textExtent(value);
 		int height = styleProvider.getTrackHeight();
 		if (highlite) {
-			gc.setBackground(SWTResourceManager.getColor(SWT.COLOR_LIST_SELECTION));
-			gc.setForeground(SWTResourceManager.getColor(SWT.COLOR_LIST_SELECTION_TEXT));
+			gc.setBackground(styleProvider.getSelectionBackground());
+			gc.setForeground(styleProvider.getSelectionForeground());
 			gc.fillRectangle(subArea.x, subArea.y + yOffset, subArea.width, subArea.height);
 			gc.setFont(styleProvider.getNameFontHighlite());
 		} else {
@@ -1781,9 +1781,21 @@ public class WaveformView implements IWaveformView {
 		}
 	}
 
+    private void applySurfaceColors(Control control) {
+        control.setForeground(styleProvider.getControlForeground());
+        control.setBackground(control instanceof SashForm ? styleProvider.getSashColor()
+                : control instanceof Label && (control.getStyle() & SWT.SEPARATOR) != 0
+                        ? styleProvider.getControlSeparator() : styleProvider.getControlBackground());
+        if (control instanceof Composite composite)
+            for (Control child : composite.getChildren()) applySurfaceColors(child);
+        control.redraw();
+    }
+
 	@Override
 	public void setStyleProvider(IWaveformStyleProvider styleProvider) {
 		this.styleProvider = styleProvider;
+        toolTipHandler.hide();
+        applySurfaceColors(top);
 		waveformCanvas.setStyleProvider(styleProvider);
 		update();
 	}

@@ -9,6 +9,7 @@
 package com.minres.scviewer.e4.application.handlers;
 
 import jakarta.inject.Named;
+import com.minres.scviewer.e4.application.internal.theme.ThemeController;
 
 import org.eclipse.e4.core.di.annotations.CanExecute;
 import org.eclipse.e4.core.di.annotations.Execute;
@@ -29,7 +30,8 @@ public class ThemeSetHandler {
 	
 	@Execute
 	public void setTheme(@Named(PARAMTER_ID) String param, IThemeEngine engine) {
-		if (!engine.getActiveTheme().getId().equals(param)) {
+		if (ThemeController.isViewerTheme(param) && (engine.getActiveTheme() == null
+                || !engine.getActiveTheme().getId().equals(param))) {
 			// second argument defines that change is
 			// persisted and restored on restart
 			engine.setTheme(param, true);

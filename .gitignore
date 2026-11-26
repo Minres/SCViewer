@@ -11,3 +11,4 @@ copyrightLog.txt
 ?*.launch
 /.settings/
 .tycho-consumer-pom.xml
+/.metals/

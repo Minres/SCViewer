@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <?pde version="3.5"?>
 
-<product name="SCViewer" uid="scviewer" id="com.minres.scviewer.e4.application.product" application="org.eclipse.e4.ui.workbench.swt.E4Application" version="2.21.0" useFeatures="true" includeLaunchers="true" autoIncludeRequirements="true">
+<product name="SCViewer" uid="scviewer" id="com.minres.scviewer.e4.application.product" application="org.eclipse.e4.ui.workbench.swt.E4Application" version="2.21.0" type="features" includeLaunchers="true" autoIncludeRequirements="true">
 
    <configIni use="default">
    </configIni>
@@ -22,6 +22,7 @@
       <macosx icon="icons/SCViewer.icns"/>
       <win useIco="true">
          <ico path="icons/SCViewer.ico"/>
+         <bmp/>
       </win>
    </launcher>
 
@@ -67,7 +68,7 @@
    </configurations>
 
    <repositories>
-      <repository location="https://minres.github.io/SCViewer/repository" enabled="true" />
+      <repository location="https://minres.github.io/SCViewer/repository" name="" enabled="true" />
    </repositories>
 
    <preferencesInfo>
@@ -75,7 +76,7 @@
    </preferencesInfo>
 
    <cssInfo>
-      <file path="/com.minres.scviewer.e4.application/css/default.css"/>
+      <theme id="com.minres.scviewer.theme.light"/>
    </cssInfo>
 
 </product>

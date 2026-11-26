@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright (c) 2015-2021 MINRES Technologies GmbH and others.
+ * Copyright (c) 2015-2026 MINRES Technologies GmbH and others.
  *
  * SPDX-License-Identifier: EPL-1.0
  *
@@ -9,6 +9,8 @@
 package com.minres.scviewer.e4.application.preferences;
 
 import org.eclipse.jface.preference.BooleanFieldEditor;
+import org.eclipse.jface.preference.ComboFieldEditor;
+import com.minres.scviewer.e4.application.internal.theme.ViewerTheme;
 import org.eclipse.jface.preference.FieldEditorPreferencePage;
 import org.eclipse.jface.preference.IntegerFieldEditor;
 
@@ -32,6 +34,9 @@ public class SCViewerPreferencesPage extends FieldEditorPreferencePage {
 	 */
 	@Override
 	protected void createFieldEditors() {
+
+		addField(new ComboFieldEditor(PreferenceConstants.THEME, "Appearance:", new String[][] {
+                {"Light", ViewerTheme.LIGHT.id}, {"Dark", ViewerTheme.DARK.id}, {"Classic", ViewerTheme.CLASSIC.id}}, getFieldEditorParent()));
 
 		addField(new BooleanFieldEditor(PreferenceConstants.DATABASE_RELOAD, Messages.SCViewerPreferencesPage_0,
 				getFieldEditorParent()));

@@ -117,7 +117,8 @@ class ToolTipHandler implements AutoCloseable {
                 if (!display.isDisposed()) display.timerExec(-1, exitCheck);
             }
         });
-        popup.setBackground(display.getSystemColor(SWT.COLOR_INFO_BACKGROUND));
+        popup.setBackground(control.getBackground());
+        popup.setForeground(control.getForeground());
         GridLayout layout = new GridLayout(1, true);
         layout.verticalSpacing = layout.horizontalSpacing = layout.marginWidth = layout.marginHeight = 0;
         popup.setLayout(new FillLayout());
@@ -128,12 +129,20 @@ class ToolTipHandler implements AutoCloseable {
         content.addListener(SWT.Resize, resized -> resizeHover(popup, scroll, content));
         try {
             if (!provider.createContent(content, point)) { hide(); return; }
+            applyColors(popup);
             content.pack();
             resizeHover(popup, scroll, content);
             watchPopupExit(popup, popup);
             popup.setVisible(true);
             display.timerExec(EXIT_CHECK_INTERVAL, exitCheck);
         } catch (RuntimeException | Error e) { hide(); throw e; }
+    }
+
+    private void applyColors(Control child) {
+        child.setBackground(control.getBackground());
+        child.setForeground(control.getForeground());
+        if (child instanceof Composite composite)
+            for (Control nested : composite.getChildren()) applyColors(nested);
     }
 
     private void resizeHover(Shell popup, ScrolledComposite scroll, Composite content) {
@@ -175,7 +184,7 @@ class ToolTipHandler implements AutoCloseable {
         display.timerExec(EXIT_CHECK_INTERVAL, exitCheck);
     }
 
-    private void hide() {
+    void hide() {
         if (!display.isDisposed()) display.timerExec(-1, exitCheck);
         Shell old = shell;
         shell = null;

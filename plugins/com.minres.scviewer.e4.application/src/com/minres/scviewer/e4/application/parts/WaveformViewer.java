@@ -242,6 +242,9 @@ public class WaveformViewer implements IPreferenceChangeListener, DisposeListene
 
 	private LoadingPanel waveformLoading;
 
+    private WaveformStyleProvider waveformStyle;
+    private boolean styleUpdateQueued;
+
 	/**
 	 * Creates the composite.
 	 *
@@ -426,8 +429,8 @@ public class WaveformViewer implements IPreferenceChangeListener, DisposeListene
 						final Font font = SWTResourceManager.getFont("Terminal", 10, SWT.NORMAL);
 
 						final Label label = new Label(parent, SWT.SHADOW_IN);
-						label.setForeground(display.getSystemColor(SWT.COLOR_BLACK));
-						label.setBackground(display.getSystemColor(SWT.COLOR_GRAY));
+						label.setForeground(parent.getForeground());
+						label.setBackground(parent.getBackground());
 						label.setText(tx.toString());
 						label.setFont(font);
 						GridData labelGridData = new GridData();
@@ -436,11 +439,13 @@ public class WaveformViewer implements IPreferenceChangeListener, DisposeListene
 						label.setLayoutData(labelGridData);
 
 						final Table table = new Table(parent, SWT.NONE);
+                        table.setForeground(parent.getForeground());
+                        table.setBackground(parent.getBackground());
 						table.setHeaderVisible(true);
 						table.setLinesVisible(true);
 						table.setFont(font);
-						label.setForeground(display.getSystemColor(SWT.COLOR_BLACK));
-						label.setBackground(display.getSystemColor(SWT.COLOR_GRAY));
+						label.setForeground(parent.getForeground());
+						label.setBackground(parent.getBackground());
 						GridData tableGridData = new GridData();
 						tableGridData.horizontalAlignment = GridData.FILL;
 						tableGridData.grabExcessHorizontalSpace = true;
@@ -498,7 +503,7 @@ public class WaveformViewer implements IPreferenceChangeListener, DisposeListene
 				return false;
 			}
 		});
-		waveformPane.setStyleProvider(new WaveformStyleProvider(store));
+		refreshWaveformStyle();
 		showTxDetails(false);
 	}
 
@@ -510,6 +515,7 @@ public class WaveformViewer implements IPreferenceChangeListener, DisposeListene
         if (vectorJob != null) vectorJob.close();
         if (settingsJob != null) settingsJob.close();
         if (inputJob != null) inputJob.close();
+        if (waveformStyle != null) { waveformStyle.close(); waveformStyle = null; }
         if (transactionSnapshots != null) transactionSnapshots.close();
 		if (sessions != null) sessions.close();
 		if (observedPreferences != null) {
@@ -563,15 +569,37 @@ public class WaveformViewer implements IPreferenceChangeListener, DisposeListene
 	/* (non-Javadoc)
 	 * @see org.eclipse.core.runtime.preferences.IEclipsePreferences.IPreferenceChangeListener#preferenceChange(org.eclipse.core.runtime.preferences.IEclipsePreferences.PreferenceChangeEvent)
 	 */
-	@Override
-	public void preferenceChange(PreferenceChangeEvent event) {
-		if (!PreferenceConstants.DATABASE_RELOAD.equals(event.getKey()) && !PreferenceConstants.SHOW_HOVER.equals(event.getKey())) {
-			sync.asyncExec(() -> {
-				if (!disposed && waveformPane != null && !myParent.isDisposed())
-					waveformPane.setStyleProvider(new WaveformStyleProvider(store));
-			});
-		}
-	}
+    @Override
+    public void preferenceChange(PreferenceChangeEvent event) {
+        if (!PreferenceConstants.DATABASE_RELOAD.equals(event.getKey())
+                && !PreferenceConstants.SHOW_HOVER.equals(event.getKey())) queueStyleUpdate();
+    }
+
+    @Inject @Optional
+    public void themeChanged(@UIEventTopic(org.eclipse.e4.ui.css.swt.theme.IThemeEngine.Events.THEME_CHANGED) Object event) {
+        queueStyleUpdate();
+    }
+
+    private void queueStyleUpdate() {
+        // Preference callbacks may arrive from a worker; coalesce on the UI thread.
+        dispatchSettings(() -> {
+            if (isViewerDisposed() || waveformPane == null || store == null || styleUpdateQueued) return;
+            styleUpdateQueued = true;
+            uiDisplay.asyncExec(() -> {
+                styleUpdateQueued = false;
+                if (!isViewerDisposed()) refreshWaveformStyle();
+            });
+        });
+    }
+
+    private void refreshWaveformStyle() {
+        WaveformStyleProvider previous = waveformStyle;
+        waveformStyle = new WaveformStyleProvider(store);
+        waveformPane.setStyleProvider(waveformStyle);
+        waveformLoading.setColors(waveformStyle.getHeaderBackground(), waveformStyle.getControlForeground(),
+                waveformStyle.getAccentColor());
+        if (previous != null) previous.close();
+    }
 
 	protected void loadDatabase(final Map<String, String> state) {
 		loadDatabase(state, 1000L);

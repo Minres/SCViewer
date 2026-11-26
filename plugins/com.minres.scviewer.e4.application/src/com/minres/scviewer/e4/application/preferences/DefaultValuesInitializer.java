@@ -11,11 +11,10 @@ package com.minres.scviewer.e4.application.preferences;
 import org.eclipse.core.runtime.preferences.AbstractPreferenceInitializer;
 import org.eclipse.core.runtime.preferences.DefaultScope;
 import org.eclipse.core.runtime.preferences.IEclipsePreferences;
-import org.eclipse.jface.resource.StringConverter;
+import org.eclipse.core.runtime.preferences.InstanceScope;
+import com.minres.scviewer.e4.application.internal.theme.ViewerTheme;
 import org.osgi.framework.FrameworkUtil;
 
-import com.minres.scviewer.database.ui.WaveformColors;
-import com.minres.scviewer.database.ui.swt.DefaultWaveformStyleProvider;
 
 /**
  * The Class DefaultValuesInitializer.
@@ -28,15 +27,15 @@ public class DefaultValuesInitializer extends AbstractPreferenceInitializer {
 	@Override
 	public void initializeDefaultPreferences() {
 		IEclipsePreferences store = DefaultScope.INSTANCE.getNode(FrameworkUtil.getBundle(getClass()).getSymbolicName());
-		DefaultWaveformStyleProvider styleProvider = new DefaultWaveformStyleProvider();
+		store.put(PreferenceConstants.THEME, ViewerTheme.LIGHT.id);
 		
 		store.putBoolean(PreferenceConstants.DATABASE_RELOAD, true);
 		store.putBoolean(PreferenceConstants.SHOW_HOVER, true);
 		store.putBoolean(PreferenceConstants.SHOW_TX_DETAILS, false);
 		store.putInt(PreferenceConstants.TRACK_HEIGHT, 30);
-        for (WaveformColors c : WaveformColors.values()) {
-        	 store.put(c.name()+"_COLOR", StringConverter.asString(styleProvider.getColor(c).getRGB())); //$NON-NLS-1$
-        }
+        ViewerTheme.fromId(InstanceScope.INSTANCE.getNode(PreferenceConstants.PREFERENCES_SCOPE)
+                .get(PreferenceConstants.THEME, ViewerTheme.LIGHT.id)).applyDefaults(store);
+
 	}
 
 }

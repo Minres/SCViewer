@@ -8,12 +8,10 @@
  *******************************************************************************/
 package com.minres.scviewer.database.ui.swt.internal;
 
-import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.Color;
 import org.eclipse.swt.graphics.GC;
 import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.graphics.Rectangle;
-import org.eclipse.wb.swt.SWTResourceManager;
 
 import com.minres.scviewer.database.ui.swt.Constants;
 
@@ -30,13 +28,9 @@ public class RulerPainter implements IPainter {
     @Override
     public void paintArea(Projection proj, Rectangle area) {
     	GC gc = proj.getGC();
-    	Color headerFgColor=waveCanvas.getDisplay().getSystemColor(SWT.COLOR_WIDGET_FOREGROUND);
-    	if(headerFgColor.isDisposed())
-    		headerFgColor=SWTResourceManager.getColor(0,0,0);
-    	Color headerBgColor = waveCanvas.getDisplay().getSystemColor(SWT.COLOR_WIDGET_BACKGROUND);
-    	if(headerBgColor.isDisposed())
-    		headerBgColor=SWTResourceManager.getColor(255,255,255);
-    	
+        Color headerFgColor = waveCanvas.styleProvider.getControlForeground();
+        Color headerBgColor = waveCanvas.styleProvider.getHeaderBackground();
+
         long scaleFactor=waveCanvas.getScale();
         long startTime=waveCanvas.getMinVisibleTime(); 
         long endTime=waveCanvas.getMaxVisibleTime();
@@ -58,7 +52,7 @@ public class RulerPainter implements IPainter {
         long startTickTime = startTime+rulerTickMinor-(startTime % rulerTickMinor);
         long majorTickDist = rulerTickMajor/safe_scale_factor;
         
-        gc.setBackground(waveCanvas.getDisplay().getSystemColor(SWT.COLOR_WIDGET_BACKGROUND));
+        gc.setBackground(headerBgColor);
         gc.fillRectangle(new Rectangle(area.x, area.y, area.width, waveCanvas.rulerHeight));
         gc.setBackground(headerBgColor);
         gc.fillRectangle(new Rectangle(area.x, area.y, area.width, baselineY));

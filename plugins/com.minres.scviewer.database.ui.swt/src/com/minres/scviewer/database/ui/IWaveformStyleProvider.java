@@ -22,4 +22,12 @@ public interface IWaveformStyleProvider {
 	Color getColor(WaveformColors type);
 
 	Color[] computeColor(String name);
+    default Color getControlBackground() { return getColor(WaveformColors.TRACK_BG_EVEN); }
+    default Color getControlForeground() { return getColor(WaveformColors.SIGNAL_TEXT); }
+    default Color getHeaderBackground() { return getColor(WaveformColors.TRACK_BG_ODD); }
+    default Color getSelectionBackground() { return getColor(WaveformColors.TRACK_BG_HIGHLITE); }
+    default Color getSelectionForeground() { return getControlForeground(); }
+    default Color getSashColor() { return getColor(WaveformColors.SEPARATOR); }
+    default Color getControlSeparator() { return getColor(WaveformColors.SEPARATOR); }
+
 }

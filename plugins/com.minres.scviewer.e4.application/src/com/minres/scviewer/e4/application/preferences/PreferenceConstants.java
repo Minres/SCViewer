@@ -30,5 +30,7 @@ public class PreferenceConstants {
 	/** The Constant TRACK_HEIGHT. */
 	public static final String TRACK_HEIGHT="trackHeigth"; //$NON-NLS-1$
 	
+	public static final String THEME = "theme";
+
 	private PreferenceConstants() {}
 }

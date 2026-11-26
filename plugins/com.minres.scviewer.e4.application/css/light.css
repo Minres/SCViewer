@@ -1,0 +1,23 @@
+/* SCViewer Light */
+Shell, Composite, Label, Button, Group, CLabel, CTabFolder, Canvas, ToolBar, Link, ExpandBar {
+    background-color: #eef2f6;
+    color: #1e293b;
+}
+Text, StyledText, Table, Tree, List, Combo, CCombo, Spinner {
+    background-color: #f8fafc;
+    color: #1e293b;
+}
+Table, Tree {
+    swt-header-background-color: #eef2f6;
+    swt-header-color: #1e293b;
+}
+SashForm { background-color: #cbd5e1; }
+CTabFolder {
+    swt-simple: true;
+    swt-selected-tabs-background: #dbeafe;
+    swt-unselected-tabs-color: #eef2f6;
+}
+CTabItem { color: #1e293b; }
+CTabItem:selected { background-color: #dbeafe; color: #005a9e; }
+.MTrimBar, .MToolBar { background-color: #eef2f6; color: #1e293b; }
+#SeparatorLabel { color: #005a9e; }

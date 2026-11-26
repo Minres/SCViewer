@@ -7,6 +7,9 @@ Bundle-Version: 2.21.0
 Fragment-Host: com.minres.scviewer.e4.application
 Bundle-RequiredExecutionEnvironment: JavaSE-21
 Require-Bundle: org.eclipse.e4.ui.bindings,
+ org.eclipse.e4.ui.css.swt,
+ org.eclipse.e4.ui.css.core,
+ org.eclipse.e4.ui.workbench.renderers.swt,
  org.eclipse.equinox.http.jetty,
  org.eclipse.equinox.http.registry,
  org.eclipse.equinox.jsp.jasper.registry,

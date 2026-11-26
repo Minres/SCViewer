@@ -11,6 +11,8 @@ package com.minres.scviewer.e4.application.internal.util;
 import org.eclipse.jface.dialogs.ProgressIndicator;
 import org.eclipse.jface.resource.JFaceResources;
 import org.eclipse.swt.SWT;
+import org.eclipse.swt.graphics.Color;
+import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.custom.StackLayout;
 import org.eclipse.swt.layout.FillLayout;
 import org.eclipse.swt.layout.GridData;
@@ -27,8 +29,10 @@ public final class LoadingPanel {
     private final ProgressIndicator progress;
     private final StackLayout layout = new StackLayout();
     private boolean loading;
+    private Color accent;
 
     public LoadingPanel(Composite parent, String text) {
+        accent = parent.getDisplay().getSystemColor(SWT.COLOR_LINK_FOREGROUND);
         parent.setLayout(new FillLayout());
         container = new Composite(parent, SWT.NONE);
         container.setLayout(layout);
@@ -52,7 +56,7 @@ public final class LoadingPanel {
         ((GridData) waveform.getLayoutData()).horizontalAlignment = SWT.CENTER;
         waveform.addPaintListener(event -> {
             event.gc.setAntialias(SWT.ON);
-            event.gc.setForeground(waveform.getDisplay().getSystemColor(SWT.COLOR_LINK_FOREGROUND));
+            event.gc.setForeground(accent);
             event.gc.setLineWidth(3);
             event.gc.drawPolyline(new int[] {3, 24, 15, 24, 15, 10, 29, 10, 29, 26,
                     43, 26, 43, 10, 57, 10, 57, 24, 69, 24});
@@ -72,6 +76,21 @@ public final class LoadingPanel {
         progressData.widthHint = 220;
         progress.setLayoutData(progressData);
         layout.topControl = content;
+    }
+
+    public void setColors(Color background, Color foreground, Color accent) {
+        if (container.isDisposed()) return;
+        this.accent = accent;
+        applyColors(message, background, foreground);
+        message.redraw();
+    }
+
+    private void applyColors(Control control, Color background, Color foreground) {
+        control.setBackground(background);
+        control.setForeground(foreground);
+        if (control instanceof Composite composite)
+            for (Control child : composite.getChildren()) applyColors(child, background, foreground);
+        control.redraw();
     }
 
     public Composite content() {

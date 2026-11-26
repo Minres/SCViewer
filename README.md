@@ -161,3 +161,11 @@ ${workspace_loc}/.metadata/.plugins/org.eclipse.pde.core/scviewer-product
 Use a distinct safe configuration directory for each launch. Stop and relaunch
 the application after changing it; the new area will have a fresh JSP cache.
 Graphics warnings about EGL/DRI3 are separate from JSP class loading.
+
+## Appearance
+
+Choose **Window > Preferences > SCViewer > Appearance** to switch between Light and
+Dark, or choose Classic for SCViewer’s original colours. The choice is saved and updates open waveform viewers without a restart.
+Colours set under **SCViewer > Waveform view** override the theme; **Restore
+Defaults** returns them to the active theme palette. Native window decorations
+and some platform controls continue to follow the operating system theme.

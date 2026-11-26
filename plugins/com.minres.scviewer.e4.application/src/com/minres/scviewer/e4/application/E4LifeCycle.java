@@ -9,6 +9,10 @@
 package com.minres.scviewer.e4.application;
 
 import java.io.IOException;
+import org.eclipse.core.runtime.preferences.InstanceScope;
+import org.eclipse.e4.ui.css.swt.theme.IThemeManager;
+import com.minres.scviewer.e4.application.internal.theme.ThemeController;
+import com.minres.scviewer.e4.application.preferences.PreferenceConstants;
 
 import jakarta.inject.Inject;
 
@@ -55,6 +59,13 @@ public class E4LifeCycle {
 	@PostContextCreate
 	void postContextCreate(IApplicationContext appContext, final IEventBroker eventBroker,  
 			final IEclipseContext workbenchContext) {
+
+        Display display = Display.getCurrent();
+        IThemeManager themes = workbenchContext.get(IThemeManager.class);
+        ThemeController controller = new ThemeController(
+                InstanceScope.INSTANCE.getNode(PreferenceConstants.PREFERENCES_SCOPE),
+                themes.getEngineForDisplay(display), display, eventBroker);
+        workbenchContext.set(ThemeController.class, controller);
 
 		final String[] args = (String[])appContext.getArguments().get(IApplicationContext.APPLICATION_ARGS);
 		final Options opt = new Options(args, 0, Integer.MAX_VALUE);

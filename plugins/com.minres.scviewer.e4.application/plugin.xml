@@ -17,8 +17,10 @@
                value="SCViewer">
          </property>
          <property
-               name="applicationCSS"
-               value="platform:/plugin/com.minres.scviewer.e4.application/css/default.css">
+               name="applicationCSSResources"
+               value="platform:/plugin/com.minres.scviewer.e4.application/css/"/>
+         <property name="cssTheme"
+               value="com.minres.scviewer.theme.light">
          </property>
       </product>
    </extension>
@@ -38,10 +40,17 @@
                value="SCViewer">
          </property>
          <property
-               name="applicationCSS"
-               value="platform:/plugin/com.minres.scviewer.e4.application/css/default.css">
+               name="applicationCSSResources"
+               value="platform:/plugin/com.minres.scviewer.e4.application/css/"/>
+         <property name="cssTheme"
+               value="com.minres.scviewer.theme.light">
          </property>
       </product>
+   </extension>
+   <extension point="org.eclipse.e4.ui.css.swt.theme">
+      <theme id="com.minres.scviewer.theme.light" label="SCViewer Light" basestylesheeturi="css/light.css"/>
+      <theme id="com.minres.scviewer.theme.dark" label="SCViewer Dark" basestylesheeturi="css/dark.css"/>
+      <theme id="com.minres.scviewer.theme.classic" label="SCViewer Classic" basestylesheeturi="css/classic.css"/>
    </extension>
    <extension
          point="org.eclipse.core.expressions.definitions">
@@ -96,7 +105,7 @@
        <page
             class="com.minres.scviewer.e4.application.preferences.SCViewerPreferencesPage"
             id="com.minres.scviewer.e4.application.preferences.scviewer"
-            name="SCViewer Page">
+            name="SCViewer">
       </page>
       <page
             class="com.minres.scviewer.e4.application.preferences.WaveformPreferencesPage"
