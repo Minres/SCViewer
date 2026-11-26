@@ -88,6 +88,7 @@ import com.minres.scviewer.database.ui.ICursor;
 import com.minres.scviewer.database.ui.IWaveformView;
 import com.minres.scviewer.database.ui.IWaveformviewEventListener;
 import com.minres.scviewer.database.ui.TrackEntry;
+import com.minres.scviewer.database.ui.SignalValueFormatter;
 import com.minres.scviewer.database.ui.WaveformSelection;
 import com.minres.scviewer.database.ui.ZoomKind;
 import com.minres.scviewer.database.ui.swt.Constants;
@@ -186,6 +187,7 @@ public class WaveformViewer implements IPreferenceChangeListener, DisposeListene
 	private Path settingsFile;
     private LatestJob<PreparedVector> vectorJob;
     private LatestJob<PreparedSettings> settingsJob;
+    private LatestJob<List<SignalValueFormatter.HoverValue>> signalHoverJob;
     private com.minres.scviewer.database.ui.AsyncTransactionData transactionSnapshots;
     private java.util.function.Consumer<ITx> hoverUpdate;
     private com.minres.scviewer.database.ui.AsyncTransactionData.Snapshot transactionSnapshot(ITx tx) {
@@ -206,6 +208,69 @@ public class WaveformViewer implements IPreferenceChangeListener, DisposeListene
         parent.addDisposeListener(event -> { if (hoverUpdate == update) hoverUpdate = null; });
         refresh.run();
     }
+    boolean createSignalHover(Composite parent, TrackEntry track, Point point) {
+        if (disposed || track.waveform == null || track.waveform.getType() != WaveformType.SIGNAL
+                || track.waveform.getWidth() == 1) return false;
+        var zoom = waveformPane.getWaveformZoom();
+        long time = zoom.getMinVisibleTime() + (long) point.x * zoom.getScale();
+        Font font = SWTResourceManager.getFont("Terminal", 10, SWT.NORMAL);
+        Table table;
+        Label label;
+        if (track.waveform.getWidth() > 1) {
+            table = new Table(parent, SWT.NONE);
+            label = null;
+            table.setFont(font);
+            table.setHeaderVisible(true);
+            table.setLinesVisible(true);
+            table.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
+            new TableColumn(table, SWT.LEFT).setText("Format");
+            new TableColumn(table, SWT.RIGHT).setText("Value");
+            new TableItem(table, SWT.NONE).setText(new String[] {"Value", "Loading value…"});
+            for (TableColumn column : table.getColumns()) column.pack();
+        } else {
+            table = null;
+            label = new Label(parent, SWT.NONE);
+            label.setFont(font);
+            label.setText("Loading value…");
+            label.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
+        }
+        if (signalHoverJob != null) signalHoverJob.close();
+        Display display = parent.getDisplay();
+        var request = new LatestJob<List<SignalValueFormatter.HoverValue>>(
+                task -> com.minres.scviewer.database.ui.UiDispatch.async(display, task), values -> {
+            if (disposed || parent.isDisposed()) return;
+            if (table != null) {
+                table.removeAll();
+                for (var value : values) new TableItem(table, SWT.NONE).setText(new String[] {value.format(), value.value()});
+                for (TableColumn column : table.getColumns()) column.pack();
+                table.setSize(table.computeSize(SWT.DEFAULT, SWT.DEFAULT));
+            } else {
+                var value = values.get(0);
+                label.setText(value.format() + ": " + value.value());
+            }
+            parent.layout(true, true);
+            parent.pack();
+        });
+        signalHoverJob = request;
+        parent.addDisposeListener(event -> {
+            request.close();
+            if (signalHoverJob == request) signalHoverJob = null;
+        });
+        request.schedule("Load waveform hover value", monitor -> {
+            try {
+                return com.minres.scviewer.database.WaveformAccess.read(track.waveform, () -> {
+                    var entry = track.waveform.getEvents().floorEntry(time);
+                    return SignalValueFormatter.hoverValues(entry == null ? null : entry.events);
+                });
+            } catch (java.util.concurrent.CancellationException e) { throw e; }
+            catch (RuntimeException e) {
+                if (logger != null) logger.error("Cannot read waveform hover value", e);
+                return List.of(new SignalValueFormatter.HoverValue("Value", "---"));
+            }
+        });
+        return true;
+    }
+
     private record SettingsWrite(long request, ViewerSettings settings, Path file) { }
     private final java.util.Queue<SettingsWrite> settingsWriteQueue = new java.util.concurrent.ConcurrentLinkedQueue<>();
     private final java.util.concurrent.atomic.AtomicBoolean writingSettings = new java.util.concurrent.atomic.AtomicBoolean();
@@ -421,7 +486,8 @@ public class WaveformViewer implements IPreferenceChangeListener, DisposeListene
 			@Override
 			public boolean createContent(Composite parent, Point pt) {
 				if(!showHover) return false;
-				List<Object> res = waveformPane.getElementsAt(pt);
+				List<Object> res = waveformPane.getElementsAt(pt).stream()
+                        .filter(element -> element instanceof ITx || element instanceof TrackEntry).toList();
 				if(!res.isEmpty()) {
 					if(res.get(0) instanceof ITx) {
 						ITx tx = (ITx)res.get(0);
@@ -488,16 +554,7 @@ public class WaveformViewer implements IPreferenceChangeListener, DisposeListene
 						parent.addFocusListener(FocusListener.focusGainedAdapter(e -> table.setFocus()));
 						return true;
 					} else if(res.get(0) instanceof TrackEntry) {
-						TrackEntry te = (TrackEntry)res.get(0);
-						final Font font = SWTResourceManager.getFont("Terminal", 10, SWT.NORMAL);
-						final Label label = new Label(parent, SWT.NONE);
-						label.setText(te.waveform.getDisplayName());
-						label.setFont(font);
-						GridData labelGridData = new GridData();
-						labelGridData.horizontalAlignment = GridData.FILL;
-						labelGridData.grabExcessHorizontalSpace = true;
-						label.setLayoutData(labelGridData);
-						return true;
+                        return createSignalHover(parent, (TrackEntry) res.get(0), pt);
 					}
 				}
 				return false;
@@ -514,6 +571,7 @@ public class WaveformViewer implements IPreferenceChangeListener, DisposeListene
         hoverUpdate = null;
         if (vectorJob != null) vectorJob.close();
         if (settingsJob != null) settingsJob.close();
+        if (signalHoverJob != null) signalHoverJob.close();
         if (inputJob != null) inputJob.close();
         if (waveformStyle != null) { waveformStyle.close(); waveformStyle = null; }
         if (transactionSnapshots != null) transactionSnapshots.close();
@@ -610,6 +668,7 @@ public class WaveformViewer implements IPreferenceChangeListener, DisposeListene
         if (inputJob != null) inputJob.cancel();
         if (vectorJob != null) vectorJob.cancel();
         if (settingsJob != null) settingsJob.cancel();
+        if (signalHoverJob != null) signalHoverJob.close();
         if (transactionSnapshots != null) { transactionSnapshots.close(); transactionSnapshots = null; }
 		setSelection(null);
 		waveformPane.getStreamList().clear();

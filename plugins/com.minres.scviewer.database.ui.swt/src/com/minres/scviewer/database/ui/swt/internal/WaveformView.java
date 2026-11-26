@@ -774,36 +774,7 @@ public class WaveformView implements IWaveformView {
 		TrackEntry.visibleTracks(streams).stream().forEach(entry -> {
 			if (entry.waveform.getType() == WaveformType.SIGNAL) {
 				IEvent[] value = waveformCanvas.value(entry.waveform, time);
-				if (value == null || value.length == 0) {
-					entry.currentValue = "---";
-					return;
-				}
-				if (value[0] instanceof BitVector) {
-					BitVector bv = (BitVector) value[0];
-					if (bv.getWidth() == 1)
-						entry.currentValue = "b'" + bv;
-					else {
-						switch (entry.valueDisplay) {
-						case SIGNED:
-							entry.currentValue = bv.toSignedValue().toString();
-							break;
-						case UNSIGNED:
-							entry.currentValue = bv.toUnsignedValue().toString();
-							break;
-						case BINARY:
-							entry.currentValue=bv.toString();
-							break;
-						default:
-							entry.currentValue = "h'" + bv.toHexString();
-						}
-					}
-				} else if (value[0] instanceof DoubleVal) {
-					Double val = ((DoubleVal) value[0]).value;
-					if (val > 0.001)
-						entry.currentValue = String.format("%1$,.3f", val);
-					else
-						entry.currentValue = Double.toString(val);
-				}
+                entry.currentValue = com.minres.scviewer.database.ui.SignalValueFormatter.format(value, entry.valueDisplay);
 			} else if (entry.waveform.getType().isTransaction()) {
 				ITx[] resultsList = new ITx[waveformCanvas.rows(entry.waveform)];
 				EventEntry firstTx = waveformCanvas.events(entry.waveform).floorEntry(time);
