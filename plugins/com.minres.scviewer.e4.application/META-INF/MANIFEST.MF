@@ -2,7 +2,7 @@ Manifest-Version: 1.0
 Bundle-ManifestVersion: 2
 Bundle-Name: %Bundle-Name
 Bundle-SymbolicName: com.minres.scviewer.e4.application;singleton:=true
-Bundle-Version: 2.20.0
+Bundle-Version: 2.21.0
 Bundle-Vendor: %Bundle-Vendor
 Require-Bundle: jakarta.inject.jakarta.inject-api;bundle-version="2.0.1",
  org.eclipse.core.runtime;bundle-version="3.11.1",
