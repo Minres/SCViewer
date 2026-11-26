@@ -97,6 +97,19 @@ public record ViewerSettings(List<Track> tracks, List<Long> cursors, Long scale,
     public void write(Path path) throws IOException {
         Properties properties = new Properties();
         properties.putAll(toMap());
+        Path directory = path.toAbsolutePath().normalize().getParent();
+        for (int i = 0; i < files.size(); i++) {
+            Path database = files.get(i).toPath().toAbsolutePath().normalize();
+            String stored;
+            try {
+                stored = directory.relativize(database).toString();
+                if (stored.isEmpty()) stored = ".";
+            } catch (IllegalArgumentException e) {
+                // Paths on different Windows drives cannot be expressed relatively.
+                stored = database.toString();
+            }
+            properties.setProperty(DATABASE_FILE + i, stored);
+        }
         try (java.io.OutputStream output = Files.newOutputStream(path)) { properties.store(output, "Written by SCViewer"); }
     }
 

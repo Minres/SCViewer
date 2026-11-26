@@ -98,6 +98,7 @@ import com.minres.scviewer.e4.application.AppModelId;
 import com.minres.scviewer.e4.application.internal.util.ViewerSettings;
 import com.minres.scviewer.e4.application.internal.util.DatabaseSessionManager;
 import com.minres.scviewer.e4.application.internal.util.LoadingPanel;
+import com.minres.scviewer.e4.application.internal.util.ViewerInput;
 import com.minres.scviewer.e4.application.Messages;
 import com.minres.scviewer.e4.application.internal.status.WaveStatusBarControl;
 import com.minres.scviewer.e4.application.preferences.PreferenceConstants;
@@ -160,6 +161,8 @@ public class WaveformViewer implements IPreferenceChangeListener, DisposeListene
 	IEclipsePreferences store = null;
 
 	private DatabaseSessionManager sessions;
+
+    private LatestJob<PreparedInput> inputJob;
 
 	private volatile boolean disposed;
 
@@ -506,6 +509,7 @@ public class WaveformViewer implements IPreferenceChangeListener, DisposeListene
         hoverUpdate = null;
         if (vectorJob != null) vectorJob.close();
         if (settingsJob != null) settingsJob.close();
+        if (inputJob != null) inputJob.close();
         if (transactionSnapshots != null) transactionSnapshots.close();
 		if (sessions != null) sessions.close();
 		if (observedPreferences != null) {
@@ -575,6 +579,7 @@ public class WaveformViewer implements IPreferenceChangeListener, DisposeListene
 
 	protected void loadDatabase(final Map<String, String> state, long delay) {
 		if (disposed) return;
+        if (inputJob != null) inputJob.cancel();
         if (vectorJob != null) vectorJob.cancel();
         if (settingsJob != null) settingsJob.cancel();
         if (transactionSnapshots != null) { transactionSnapshots.close(); transactionSnapshots = null; }
@@ -619,17 +624,34 @@ public class WaveformViewer implements IPreferenceChangeListener, DisposeListene
 	@Inject
 	@Optional
 	public void setPartInput(@Named("input") List<String> partInput, @Named("config") String partConfig) {
-		for(String s:partInput) {
-			File file = new File(s);
-			if(file.isFile() && "CURRENT".equals(file.getName()))
-				file=file.getParentFile();
-			if (file.exists()) 
-				filesToLoad.add(file);
-		}
-		this.partConfig=partConfig;
-		if (!filesToLoad.isEmpty())
-			loadDatabase(persistedState);
+		if (disposed) return;
+        List<String> input = List.copyOf(partInput);
+        if (sync == null) {
+            applyInput(prepareInput(input, partConfig));
+            return;
+        }
+        if (inputJob == null) inputJob = new LatestJob<>(this::dispatchSettings, this::applyInput);
+        inputJob.schedule("Read viewer input", monitor -> prepareInput(input, partConfig));
 	}
+
+    private record PreparedInput(ViewerInput input, String error) { }
+
+    private PreparedInput prepareInput(List<String> input, String config) {
+        try { return new PreparedInput(ViewerInput.resolve(input, config), null); }
+        catch (IOException | IllegalArgumentException e) { return new PreparedInput(null, e.getMessage()); }
+    }
+
+    private void applyInput(PreparedInput prepared) {
+        if (disposed) return;
+        if (prepared.error() != null) {
+            reportSettingsError("Cannot open viewer input", prepared.error());
+            return;
+        }
+        filesToLoad.clear();
+        filesToLoad.addAll(prepared.input().files());
+        partConfig = prepared.input().config();
+        if (!filesToLoad.isEmpty()) loadDatabase(persistedState);
+    }
 
 	/**
 	 * Sets the focus.

@@ -75,20 +75,20 @@ public class E4LifeCycle {
 				if(isLocked)
 					instanceLocation.release();
 			} catch (IOException e) { }
-			if(!opt.getSet().getData().isEmpty()) {
+			if(!opt.getSet().getData().isEmpty() || opt.getSet().isSet("c")) {
 				Display.getCurrent().timerExec (100, () -> {
 					MApplication app= workbenchContext.get(MApplication.class);
 					EModelService modelService = workbenchContext.get(EModelService.class);
 					EPartService partService= workbenchContext.get(EPartService.class);
 					MPart part = partService .createPart("com.minres.scviewer.e4.application.partdescriptor.waveformviewer"); //$NON-NLS-1$
-					part.setLabel(opt.getSet().getData().get(0));
+					String confFile = opt.getSet().isSet("c") ? opt.getSet().getOption("c").getResultValue(0) : "";
+					part.setLabel(opt.getSet().getData().isEmpty() ? confFile : opt.getSet().getData().get(0));
 					MPartStack partStack = (MPartStack)modelService.find("org.eclipse.editorss", app); //$NON-NLS-1$
 					partStack.getChildren().add(part);
 					partService.showPart(part, PartState.CREATE);
 					partService.showPart(part, PartState.ACTIVATE);
 					IEclipseContext ctx = part.getContext();
 					ctx.modify("input", opt.getSet().getData());
-					String confFile =opt.getSet().isSet("c")?opt.getSet().getOption("c").getResultValue(0):"";
 					ctx.modify("config", confFile); //$NON-NLS-1$
 				});
 			}

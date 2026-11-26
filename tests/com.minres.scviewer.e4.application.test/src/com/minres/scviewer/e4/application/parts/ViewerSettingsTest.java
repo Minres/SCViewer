@@ -10,6 +10,7 @@ package com.minres.scviewer.e4.application.parts;
 
 import static org.junit.Assert.*;
 import com.minres.scviewer.e4.application.internal.util.ViewerSettings;
+import com.minres.scviewer.e4.application.internal.util.ViewerInput;
 
 import java.lang.reflect.Proxy;
 import java.nio.file.Files;
@@ -164,6 +165,45 @@ public class ViewerSettingsTest {
             assertEquals("retained", persisted.get("unrelated"));
             assertEquals(original, ViewerSettings.parse(persisted));
         } finally { Files.deleteIfExists(file); }
+    }
+
+    @Test
+    public void savedDatabasePathsAreRelativeAndRemainValidAfterMovingTheConfigAndRecordings() throws Exception {
+        Path root = Files.createTempDirectory("scviewer-relative-settings");
+        Path moved = root.resolveSibling(root.getFileName() + "-moved");
+        try {
+            Path directory = Files.createDirectory(root.resolve("config"));
+            Path traces = Files.createDirectory(directory.resolve("traces"));
+            Path same = Files.createFile(directory.resolve("same.vcd"));
+            Path child = Files.createFile(traces.resolve("child.fst"));
+            Path sibling = Files.createFile(root.resolve("sibling.ftr"));
+            Path config = directory.resolve("viewer.scview");
+            var files = List.of(same.toFile(), child.toFile(), sibling.toFile(), directory.toFile());
+            ViewerSettings settings = new ViewerSettings(List.of(), List.of(), null, null, null, null, null, files);
+            settings.write(config);
+            var stored = new java.util.Properties();
+            try (var input = Files.newInputStream(config)) { stored.load(input); }
+            assertEquals("same.vcd", stored.getProperty("DATABASE_FILE0"));
+            assertEquals(Path.of("traces", "child.fst").toString(), stored.getProperty("DATABASE_FILE1"));
+            assertEquals(Path.of("..", "sibling.ftr").toString(), stored.getProperty("DATABASE_FILE2"));
+            assertEquals(".", stored.getProperty("DATABASE_FILE3"));
+            assertEquals(files, ViewerInput.resolve(List.of(), config.toString()).files());
+            // Eclipse persisted state keeps absolute paths because it has no config-file base.
+            assertEquals(files, ViewerSettings.parse(settings.toMap()).files());
+
+            Files.move(root, moved);
+            Path movedConfig = moved.resolve("config/viewer.scview");
+            assertEquals(List.of(moved.resolve("config/same.vcd").toFile(),
+                    moved.resolve("config/traces/child.fst").toFile(), moved.resolve("sibling.ftr").toFile(),
+                    moved.resolve("config").toFile()), ViewerInput.resolve(List.of(), movedConfig.toString()).files());
+        } finally {
+            for (Path directory : List.of(root, moved)) {
+                if (!Files.exists(directory)) continue;
+                try (var paths = Files.walk(directory)) {
+                    for (Path entry : paths.sorted(java.util.Comparator.reverseOrder()).toList()) Files.delete(entry);
+                }
+            }
+        }
     }
 
     @Test
