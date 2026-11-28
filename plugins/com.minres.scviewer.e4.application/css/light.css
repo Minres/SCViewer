@@ -1,5 +1,5 @@
 /* SCViewer Light */
-Shell, Composite, Label, Button, Group, CLabel, CTabFolder, Canvas, ToolBar, Link, ExpandBar {
+Shell, Composite, Label, Button, Group, CLabel, CTabFolder, Canvas, ToolBar, Link, ExpandBar, StatusLine, HeapStatus {
     background-color: #eef2f6;
     color: #1e293b;
 }

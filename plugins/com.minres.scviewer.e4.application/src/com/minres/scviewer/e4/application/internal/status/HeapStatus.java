@@ -195,7 +195,7 @@ public class HeapStatus extends Composite {
 		bgCol = SWTResourceManager.getColor(SWT.COLOR_WIDGET_BACKGROUND);
 		sepCol = topLeftCol = armCol = SWTResourceManager.getColor(SWT.COLOR_WIDGET_NORMAL_SHADOW);
 		bottomRightCol = SWTResourceManager.getColor(SWT.COLOR_WIDGET_HIGHLIGHT_SHADOW);
-		markCol = textCol = SWTResourceManager.getColor(SWT.COLOR_INFO_FOREGROUND);
+		markCol = textCol = getForeground();
 
 		createContextMenu();
 
@@ -296,12 +296,9 @@ public class HeapStatus extends Composite {
 	 */
 	@Override
 	public void setForeground(Color color) {
-		if (color == null) {
-			usedMemCol = getDisplay().getSystemColor(SWT.COLOR_INFO_BACKGROUND);
-		} else {
-			usedMemCol = color;
-		}
-
+		super.setForeground(color);
+		markCol = textCol = super.getForeground();
+		redraw();
 		button.redraw();
 		button.update();
 	}
@@ -318,10 +315,7 @@ public class HeapStatus extends Composite {
 	 */
 	@Override
 	public Color getForeground() {
-		if (usedMemCol != null) {
-			return usedMemCol;
-		}
-		return getDisplay().getSystemColor(SWT.COLOR_INFO_BACKGROUND);
+		return super.getForeground();
 	}
 
 	/**

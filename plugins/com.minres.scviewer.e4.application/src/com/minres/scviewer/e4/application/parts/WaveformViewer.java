@@ -220,12 +220,12 @@ public class WaveformViewer implements IPreferenceChangeListener, DisposeListene
             table = new Table(parent, SWT.NONE);
             label = null;
             table.setFont(font);
-            table.setHeaderVisible(true);
+            table.setHeaderVisible(false);
             table.setLinesVisible(true);
             table.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
             new TableColumn(table, SWT.LEFT).setText("Format");
             new TableColumn(table, SWT.RIGHT).setText("Value");
-            new TableItem(table, SWT.NONE).setText(new String[] {"Value", "Loading value…"});
+            new TableItem(table, SWT.NONE).setText(new String[] {"Value", "…"});
             for (TableColumn column : table.getColumns()) column.pack();
         } else {
             table = null;

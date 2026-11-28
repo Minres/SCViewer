@@ -265,6 +265,36 @@ public class ThemeSupportTest {
         return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
     }
 
+    @Test public void statusTextUsesTheActiveThemeAfterSwitchingAndUpdatingMessages() throws Exception {
+        var heap = new com.minres.scviewer.e4.application.internal.status.HeapStatus(shell, preferences);
+        var status = new org.eclipse.jface.action.StatusLineManager();
+        var cursor = new com.minres.scviewer.e4.application.internal.status.StatusLineContributionItem("Cursor", true, 20);
+        status.add(cursor);
+        status.createControl(shell);
+        var textColor = heap.getClass().getDeclaredField("textCol");
+        textColor.setAccessible(true);
+        var fillColor = heap.getClass().getDeclaredField("usedMemCol");
+        fillColor.setAccessible(true);
+        Object originalFill = fillColor.get(heap);
+        try {
+            for (ViewerTheme theme : List.of(ViewerTheme.DARK, ViewerTheme.CLASSIC, ViewerTheme.LIGHT,
+                    ViewerTheme.DARK, ViewerTheme.LIGHT)) {
+                engine.setTheme(theme.id, false);
+                engine.applyStyles(shell, true);
+                status.setMessage("Loading recording");
+                cursor.setText("123 ns");
+                assertEquals(theme.controlForeground(), status.getControl().getForeground().getRGB());
+                for (var child : ((org.eclipse.swt.widgets.Composite) status.getControl()).getChildren())
+                    if (child instanceof org.eclipse.swt.custom.CLabel)
+                        assertEquals(theme.controlForeground(), child.getForeground().getRGB());
+                assertEquals(theme.controlForeground(), heap.getForeground().getRGB());
+                assertEquals(theme.controlForeground(), ((org.eclipse.swt.graphics.Color) textColor.get(heap)).getRGB());
+                assertSame("Styling text must not replace the heap usage fill", originalFill, fillColor.get(heap));
+            }
+            assertTrue("Stylesheet errors: " + cssErrors, cssErrors.isEmpty());
+        } finally { status.dispose(); heap.dispose(); }
+    }
+
     @Test public void textHasReadableContrastOnNormalAndSelectedTrackBackgrounds() {
         for (ViewerTheme theme : ViewerTheme.values()) {
             for (WaveformColors role : WaveformColors.values()) assertNotNull(theme.color(role));

@@ -1,6 +1,6 @@
 /* Classic deliberately specifies light UI colours. Native colour constants can
  * still resolve to Dark's colours while SWT changes its preferred theme. */
-Shell, Composite, ScrolledComposite, Label, Button, Group, CLabel, Canvas, ToolBar, Link, ExpandBar {
+Shell, Composite, ScrolledComposite, Label, Button, Group, CLabel, Canvas, ToolBar, Link, ExpandBar, StatusLine, HeapStatus {
     background-color: #f6f5f4;
     color: black;
 }
@@ -54,7 +54,7 @@ Tree {
 
 .MTrimBar {
 	background-color: white #dddddd #eeeeee 35% 25% 25%;
-	color: white;
+	color: black;
 }
 
 CTabFolder {
