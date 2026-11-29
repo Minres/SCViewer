@@ -861,7 +861,7 @@ public class WaveformViewer implements IPreferenceChangeListener, DisposeListene
 			int index = result.size();
 			result.add(new ViewerSettings.Track(entry.waveform.getFullName(), entry.waveform.getType(),
 					entry.valueDisplay, entry.waveDisplay, entry.selected, parent, entry.isGroup(),
-					entry.hierState == TrackEntry.HierState.OPENED));
+					entry.hierState == TrackEntry.HierState.OPENED, entry.getAlias()));
 			if (entry.isExpandable()) captureTracks(entry.waveforms, index, result);
 		}
 	}
@@ -955,6 +955,7 @@ public class WaveformViewer implements IPreferenceChangeListener, DisposeListene
 			TrackEntry entry = waveformPane.addWaveform(track.waveform(), -1);
 			entry.valueDisplay = track.settings().valueDisplay();
 			entry.waveDisplay = track.settings().waveDisplay();
+			entry.setAlias(track.settings().alias());
 			if (track.settings().group() || entry.isExpandable()) entry.hierState = track.settings().expanded()
 					? TrackEntry.HierState.OPENED : TrackEntry.HierState.CLOSED;
 			entries.put(track.settings(), entry);

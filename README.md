@@ -116,6 +116,14 @@ Legend:
 | Key End    |            | ZoomBar  | scroll to end                            |
 
 
+Signal aliases
+==============
+
+Select a recorded signal in the name pane and choose **Rename** to give that
+track an alias. Leave the alias empty to restore the original name. Hover over an
+aliased name to see the original full signal path. Aliases apply per displayed
+track, including expanded bits, and are preserved in settings and saved sessions.
+
 Track groups
 ============
 

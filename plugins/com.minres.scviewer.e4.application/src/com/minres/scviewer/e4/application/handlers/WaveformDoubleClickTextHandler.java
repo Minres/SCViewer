@@ -18,6 +18,7 @@ import org.eclipse.jface.window.Window;
 import org.eclipse.swt.widgets.Shell;
 
 import com.minres.scviewer.database.CombinedBitVectorWaveform;
+import com.minres.scviewer.database.WaveformType;
 import com.minres.scviewer.database.ui.TrackEntry;
 import com.minres.scviewer.e4.application.parts.TextInputDialog;
 import com.minres.scviewer.e4.application.parts.WaveformViewer;
@@ -28,7 +29,12 @@ public class WaveformDoubleClickTextHandler {
         if (part == null || !(part.getObject() instanceof WaveformViewer viewer)) return null;
         if (!(viewer.getSelection() instanceof IStructuredSelection selection) || selection.size() != 1
                 || !(selection.getFirstElement() instanceof TrackEntry track)) return null;
-        return track.isGroup() || track.waveform instanceof CombinedBitVectorWaveform ? track : null;
+        return track.waveform != null && (track.waveform.getType() == WaveformType.EMPTY
+                || track.waveform.getType() == WaveformType.SIGNAL) ? track : null;
+    }
+
+    private boolean editsAlias(TrackEntry track) {
+        return track.waveform.getType() == WaveformType.SIGNAL && !(track.waveform instanceof CombinedBitVectorWaveform);
     }
 
     @CanExecute
@@ -43,7 +49,10 @@ public class WaveformDoubleClickTextHandler {
         if (track == null) return;
         String text = requestText(shell, track);
         if (text == null || (track.waveform instanceof CombinedBitVectorWaveform && text.isBlank())) return;
-        track.waveform.setName(text);
+        if (editsAlias(track))
+            track.setAlias(text);
+        else
+            track.waveform.setName(text);
         ((WaveformViewer) part.getObject()).update();
     }
 
@@ -56,8 +65,12 @@ public class WaveformDoubleClickTextHandler {
             }
         };
         dialog.create();
-        dialog.setTitle(track.isGroup() ? "Change Group Text" : "Change Combined Vector Text");
-        dialog.setText(track.waveform.getName());
+        boolean alias = editsAlias(track);
+        dialog.setTitle(track.isGroup() ? "Change Group Text" : track.waveform.getType() == WaveformType.EMPTY
+                ? "Change Separator Text" : alias ? "Signal Alias" : "Change Combined Vector Text");
+        if (alias)
+            dialog.setMessage("Leave the alias empty to restore the original signal name.");
+        dialog.setText(alias ? track.getAlias() == null ? "" : track.getAlias() : track.waveform.getName());
         return dialog.open() == Window.OK ? dialog.getText() : null;
     }
 }

@@ -33,6 +33,7 @@ public class TrackEntry {
 	IWaveformStyleProvider styleProvider = null;
 
 	final public IWaveform waveform;
+	
 	private final boolean bitVector;
 
 	public int vOffset=0;
@@ -50,6 +51,21 @@ public class TrackEntry {
 	public ValueDisplay valueDisplay = ValueDisplay.DEFAULT;
 	
 	public WaveDisplay waveDisplay = WaveDisplay.DEFAULT;
+
+	private String alias;
+
+	/** A display-only name belonging to this track, independent of the recording. */
+	public String getAlias() {
+		return alias;
+	}
+
+	public void setAlias(String alias) {
+		this.alias = alias == null || alias.isBlank() ? null : alias;
+	}
+
+	public String getDisplayName() {
+		return alias != null ? alias : waveform == null ? "" : waveform.getDisplayName();
+	}
 	
 	public TrackEntry() {
 		this.waveform = null;
@@ -148,6 +164,7 @@ public class TrackEntry {
 				TrackEntry copy = new TrackEntry(member.waveform, styles);
 				copy.valueDisplay = member.valueDisplay;
 				copy.waveDisplay = member.waveDisplay;
+				copy.setAlias(member.getAlias());
 				copies.add(copy);
 			}
 			TrackEntry group = group(name, copies, styles);

@@ -95,6 +95,31 @@ public class WaveformScrollTest {
         } catch (ReflectiveOperationException e) { throw new AssertionError(e); }
     }
 
+    @Test public void aliasesResizeTheNameColumnAndExposeTheRecordedPathInTheTooltip() {
+        var source = new BitVectorExpansionTest.Signal("top.ready", 1);
+        var track = view.addWaveform(source, -1);
+        view.update();
+        int originalWidth = (Integer) field(view, "nameContentWidth");
+        track.setAlias("Ready signal with a much longer display name");
+        view.update();
+        assertTrue((Integer) field(view, "nameContentWidth") > originalWidth);
+        Event hover = new Event();
+        hover.x = 30;
+        hover.y = track.vOffset + 2;
+        view.getNameControl().notifyListeners(SWT.MouseMove, hover);
+        assertEquals("top.ready", view.getNameControl().getToolTipText());
+        hover.y = track.vOffset + track.height + 2;
+        view.getNameControl().notifyListeners(SWT.MouseMove, hover);
+        assertNull(view.getNameControl().getToolTipText());
+        track.setAlias(null);
+        view.update();
+        assertEquals(originalWidth, field(view, "nameContentWidth"));
+        hover.y = track.vOffset + 2;
+        view.getNameControl().notifyListeners(SWT.MouseMove, hover);
+        assertNull(view.getNameControl().getToolTipText());
+        assertEquals("top.ready", source.getFullName());
+    }
+
     private Object dropLocation(int y) {
         return invokeView("streamDropLocationAt", new Class<?>[]{int.class}, y);
     }
@@ -435,6 +460,7 @@ public class WaveformScrollTest {
             TrackEntry bit = bits.get(0);
             bit.valueDisplay = TrackEntry.ValueDisplay.SIGNED;
             bit.waveDisplay = TrackEntry.WaveDisplay.STEP_WISE;
+            bit.setAlias("Ready");
             view.setSelection(new StructuredSelection(bit));
 
             moveTracks(List.of(bit), dropLocation(tail.vOffset));
@@ -445,6 +471,9 @@ public class WaveformScrollTest {
             assertSame(bit.waveform, copy.waveform);
             assertEquals(bit.valueDisplay, copy.valueDisplay);
             assertEquals(bit.waveDisplay, copy.waveDisplay);
+            assertEquals("Ready", copy.getAlias());
+            copy.setAlias("Copied ready");
+            assertEquals("Ready", bit.getAlias());
             assertSame(copy, ((StructuredSelection) view.getSelection()).getFirstElement());
             copy.valueDisplay = TrackEntry.ValueDisplay.BINARY;
             assertEquals(TrackEntry.ValueDisplay.SIGNED, bit.valueDisplay);

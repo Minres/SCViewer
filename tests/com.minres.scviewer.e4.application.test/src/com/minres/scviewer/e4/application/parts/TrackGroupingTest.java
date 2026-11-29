@@ -32,6 +32,7 @@ public class TrackGroupingTest {
             bus.setExpanded(true);
             var bits = List.copyOf(bus.waveforms);
             bits.get(0).valueDisplay = TrackEntry.ValueDisplay.SIGNED;
+            bits.get(0).setAlias("Ready");
             bits.get(2).waveDisplay = TrackEntry.WaveDisplay.STEP_WISE;
             TrackEntry tail = new TrackEntry(new EmptyWaveform("tail"), null);
             var roots = new java.util.ArrayList<>(List.of(bus, tail));
@@ -47,8 +48,11 @@ public class TrackGroupingTest {
                 assertSame(original.waveform, copy.waveform);
                 assertEquals(original.valueDisplay, copy.valueDisplay);
                 assertEquals(original.waveDisplay, copy.waveDisplay);
+                assertEquals(original.getAlias(), copy.getAlias());
             }
             group.waveforms.get(0).valueDisplay = TrackEntry.ValueDisplay.BINARY;
+            group.waveforms.get(0).setAlias("Copied ready");
+            assertEquals("Ready", bits.get(0).getAlias());
             assertEquals(TrackEntry.ValueDisplay.SIGNED, bits.get(0).valueDisplay);
             assertTrue(TrackEntry.ungroupTracks(roots, group));
             assertEquals(bits, bus.waveforms);

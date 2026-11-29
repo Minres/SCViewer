@@ -563,6 +563,12 @@ public class WaveformView implements IWaveformView {
 
 		toolTipHandler = new ToolTipHandler(parent.getShell());
 		toolTipHandler.activateHoverHelp(waveformCanvas);
+		nameList.addMouseMoveListener(event -> {
+			Entry<Integer, TrackEntry> row = trackVerticalOffset.floorEntry(event.y);
+			TrackEntry track = row != null && event.y < row.getKey() + row.getValue().height ? row.getValue() : null;
+			nameList.setToolTipText(track != null && track.getAlias() != null ? track.waveform.getFullName() : null);
+		});
+		nameList.addListener(SWT.MouseExit, event -> nameList.setToolTipText(null));
 	    // This is the filter that prevents the default handling of mouse wheel in waveformCanvas
 	    getControl().getDisplay().addFilter(SWT.MouseWheel, new Listener() {
 	        @Override
@@ -665,7 +671,7 @@ public class WaveformView implements IWaveformView {
 			for (TrackEntry entry : TrackEntry.visibleTracks(streams)) {
 				addPainter(even, entry);
 				trackVerticalOffset.put(tracksVerticalHeight, entry);
-				tl.setText(entry.waveform.getDisplayName());
+				tl.setText(entry.getDisplayName());
 				nameMaxWidth = Math.max(nameMaxWidth, tl.getBounds().width + nameIndent(entry)
 						+ (entry.hierState == HierState.NONE && nameIndent(entry) == 0 ? 5 : 18));
 				tracksVerticalHeight += entry.height;
@@ -1252,7 +1258,7 @@ public class WaveformView implements IWaveformView {
 	protected void drawName(GC gc, Rectangle subArea, Integer firstKey, TrackEntry entry) {
 		IWaveform w = entry.waveform;
 		subArea.height = waveformCanvas.rows(w) * styleProvider.getTrackHeight();
-		drawTextFormat(gc, subArea, firstKey, w.getDisplayName(), entry.selected, entry.hierState, nameIndent(entry));
+		drawTextFormat(gc, subArea, firstKey, entry.getDisplayName(), entry.selected, entry.hierState, nameIndent(entry));
 	}
 
 	protected void drawValue(GC gc, Rectangle subArea, Integer yOffset, String value, boolean highlite) {
@@ -1475,6 +1481,7 @@ public class WaveformView implements IWaveformView {
 				TrackEntry copy = new TrackEntry(track.waveform, styleProvider);
 				copy.valueDisplay = track.valueDisplay;
 				copy.waveDisplay = track.waveDisplay;
+				copy.setAlias(track.getAlias());
 				inserted.add(copy);
 				copied = true;
 			} else {

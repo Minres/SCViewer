@@ -52,7 +52,14 @@ public record ViewerSettings(List<Track> tracks, List<Long> cursors, Long scale,
      * Legacy entries have no parent or group flags and remain ordinary root tracks.
      */
     public record Track(String name, WaveformType type, ValueDisplay valueDisplay, WaveDisplay waveDisplay,
-            boolean selected, Integer parent, boolean group, boolean expanded) {
+            boolean selected, Integer parent, boolean group, boolean expanded, String alias) {
+        public Track {
+            alias = alias == null || alias.isBlank() ? null : alias;
+        }
+        public Track(String name, WaveformType type, ValueDisplay valueDisplay, WaveDisplay waveDisplay,
+                boolean selected, Integer parent, boolean group, boolean expanded) {
+            this(name, type, valueDisplay, waveDisplay, selected, parent, group, expanded, null);
+        }
         public Track(String name, WaveformType type, ValueDisplay valueDisplay, WaveDisplay waveDisplay, boolean selected) {
             this(name, type, valueDisplay, waveDisplay, selected, null, false, false);
         }
@@ -134,6 +141,7 @@ public record ViewerSettings(List<Track> tracks, List<Long> cursors, Long scale,
             Track track = tracks.get(i);
             String key = SHOWN_WAVEFORM + i;
             state.put(key, track.name());
+            if (track.alias() != null) state.put(key + ".ALIAS", track.alias());
             if (track.parent() != null) state.put(key + ".PARENT", track.parent().toString());
             if (track.group()) {
                 state.put(key + ".GROUP", "true");
@@ -204,7 +212,7 @@ public record ViewerSettings(List<Track> tracks, List<Long> cursors, Long scale,
                     enumeration(state, key + WAVE_DISPLAY, WaveDisplay.class, WaveDisplay.DEFAULT),
                     Boolean.TRUE.equals(bool(state, key + WAVEFORM_SELECTED)),
                     parent == null ? null : parent.intValue(), group,
-                    group ? !Boolean.FALSE.equals(expanded) : Boolean.TRUE.equals(expanded)));
+                    group ? !Boolean.FALSE.equals(expanded) : Boolean.TRUE.equals(expanded), state.get(key + ".ALIAS")));
         }
         List<Long> cursors = new ArrayList<>();
         for (int i = 0, n = count(state, SHOWN_CURSOR + "S"); i < n; i++) {

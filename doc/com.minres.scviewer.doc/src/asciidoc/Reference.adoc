@@ -3,6 +3,19 @@
 
 In this section you will find detailed descriptions of all GUI and menu elements of the SCViewer including their functions and keyboard shortcuts.
 
+[#_signalaliases]
+=== Signal aliases
+
+Select a recorded signal in the name pane and choose *Rename* from its context
+menu to give that displayed track an alias. An empty or whitespace-only alias
+restores the original name. Aliases also work for individual bits of expanded
+buses. Hover over an aliased name to see the original full signal path.
+
+Each displayed track owns its alias, so other viewers and copies of the same
+signal can use different labels. Settings files and saved sessions preserve
+aliases, including hidden tracks in collapsed groups or buses. Grouping or
+dragging an expanded bit out of its bus preserves the alias on the new copy.
+
 [#_trackgroups]
 === Track groups
 

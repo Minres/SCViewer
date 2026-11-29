@@ -65,7 +65,7 @@ public class EditTrackTextHandlerTest {
         return new CombinedBitVectorWaveform("combined", List.of(new SourceBit(source, 1), new SourceBit(source, 0)));
     }
 
-    @Test public void enablesOnlyOneGroupOrCombinedVector() {
+    @Test public void enablesOneSeparatorGroupCombinedVectorOrSignalIncludingProjectedBits() {
         Viewer viewer = new Viewer();
         MPart part = part(viewer);
         Handler handler = new Handler();
@@ -73,7 +73,10 @@ public class EditTrackTextHandlerTest {
         assertFalse(handler.canExecute(part("other part")));
         TrackEntry group = TrackEntry.group("group", List.of(), null);
         TrackEntry combined = new TrackEntry(combined(), null);
-        for (TrackEntry track : List.of(group, combined)) {
+        for (TrackEntry track : List.of(new TrackEntry(new EmptyWaveform("separator"), null),
+                group, combined, new TrackEntry(signal(1), null),
+                new TrackEntry(signal(4), null), new TrackEntry(new BitWaveform(signal(4), 2), null),
+                new TrackEntry(new BitWaveform(combined(), 0), null))) {
             viewer.selection = new StructuredSelection(track);
             assertTrue(handler.canExecute(part));
             track.setExpanded(false);
@@ -87,17 +90,14 @@ public class EditTrackTextHandlerTest {
         assertEquals(0, handler.requests);
     }
 
-    @Test public void rejectsRecordedSignalsBitsSeparatorsAndUnrelatedSelections() {
+    @Test public void rejectsStreamsAndUnrelatedSelections() {
         Viewer viewer = new Viewer();
         MPart part = part(viewer);
         Handler handler = new Handler();
         var stream = new EmptyWaveform("stream") {
             @Override public WaveformType getType() { return WaveformType.STREAM; }
         };
-        for (Object value : List.of(new TrackEntry(signal(1), null), new TrackEntry(signal(4), null),
-                new TrackEntry(new BitWaveform(signal(4), 2), null),
-                new TrackEntry(new BitWaveform(combined(), 0), null),
-                new TrackEntry(new EmptyWaveform("separator"), null), new TrackEntry(stream, null),
+        for (Object value : List.of(new TrackEntry(stream, null),
                 new TrackEntry(), "other selection")) {
             viewer.selection = new StructuredSelection(value);
             assertFalse(handler.canExecute(part));
@@ -109,6 +109,57 @@ public class EditTrackTextHandlerTest {
         handler.execute(null, service(null));
         assertEquals(0, handler.requests);
         assertEquals(0, viewer.updates);
+    }
+
+    @Test public void separatorRenameUpdatesItsLabelAndAllowsClearingAndCancellation() {
+        Viewer viewer = new Viewer();
+        EPartService parts = service(part(viewer));
+        Handler handler = new Handler();
+        TrackEntry separator = new TrackEntry(new EmptyWaveform("Original separator"), null);
+        viewer.selection = new StructuredSelection(separator);
+        assertTrue(handler.canExecute(parts.getActivePart()));
+        handler.answer = null;
+        handler.execute(null, parts);
+        assertEquals("Original separator", separator.waveform.getName());
+        assertEquals(0, viewer.updates);
+        for (String label : List.of("Renamed separator", "")) {
+            handler.answer = label;
+            handler.execute(null, parts);
+            assertEquals(label, separator.waveform.getName());
+            assertEquals(label, separator.getDisplayName());
+            assertNull("Separator labels must not become signal aliases", separator.getAlias());
+            assertEquals(TrackEntry.HierState.NONE, separator.hierState);
+            assertFalse(separator.isGroup());
+        }
+        assertEquals(2, viewer.updates);
+    }
+
+    @Test public void signalAliasesBelongToTheSelectedTrackAndClearingRestoresTheRecordedName() {
+        Viewer viewer = new Viewer();
+        MPart part = part(viewer);
+        Handler handler = new Handler();
+        for (var waveform : List.of(signal(1), signal(4), new BitWaveform(signal(4), 2))) {
+            TrackEntry track = new TrackEntry(waveform, null);
+            TrackEntry other = new TrackEntry(waveform, null);
+            String identity = waveform.getFullName();
+            String name = waveform.getDisplayName();
+            viewer.selection = new StructuredSelection(track);
+            handler.answer = "Data ready";
+            handler.execute(null, service(part));
+            assertEquals("Data ready", track.getDisplayName());
+            assertEquals(name, other.getDisplayName());
+            assertEquals(identity, waveform.getFullName());
+            assertEquals(name, waveform.getDisplayName());
+            handler.answer = null;
+            handler.execute(null, service(part));
+            assertEquals("Data ready", track.getAlias());
+            for (String blank : List.of("", "  ", "\t")) {
+                handler.answer = blank;
+                handler.execute(null, service(part));
+                assertNull(track.getAlias());
+                assertEquals(name, track.getDisplayName());
+            }
+        }
     }
 
     @Test public void rejectsBlankCombinedVectorNamesSoSettingsRemainValid() {
