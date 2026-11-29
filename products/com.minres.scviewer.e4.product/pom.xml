@@ -53,6 +53,25 @@
 					</products>
 				</configuration>
 			</plugin>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-antrun-plugin</artifactId>
+				<version>3.2.0</version>
+				<executions>
+					<execution>
+						<id>verify-product-preferences</id>
+						<phase>verify</phase>
+						<goals><goal>run</goal></goals>
+						<configuration>
+							<target>
+								<ant antfile="${project.basedir}/verify-product.ant" target="verify-products">
+									<property name="products.directory" location="${project.build.directory}/products"/>
+								</ant>
+							</target>
+						</configuration>
+					</execution>
+				</executions>
+			</plugin>
 		</plugins>
 	</build>
 </project>

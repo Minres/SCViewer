@@ -23,6 +23,27 @@ application and OPCoach preferences use Jakarta injection and lifecycle APIs.
 OPCoach reuses version 1.3.2 for its older Javax and newer Jakarta builds; refresh
 cached target artifacts when switching from the old target.
 
+If an extracted product reports `com.opcoach.e4.preferences` importing
+`javax.inject`, the runtime is seeing the older build despite its matching version.
+Adding `javax.inject` does not make its injection annotations compatible with the
+current e4 runtime. With Maven and Eclipse stopped, remove the OPCoach artifacts
+from the local Maven repository (normally `~/.m2/repository`):
+
+```sh
+rm -rf ~/.m2/repository/p2/osgi/bundle/com.opcoach.e4.preferences{,.mainmenu,.source}
+rm -rf ~/.m2/repository/p2/org/eclipse/update/feature/com.opcoach.e4.preferences.feature
+rm -rf ~/.m2/repository/.cache/tycho/https/www.opcoach.com/repository/2025-06
+mvn -U clean verify
+```
+
+Use the corresponding paths if Maven uses a custom local repository. Reload the
+target definition for Eclipse launches. Extract the rebuilt archive into an empty
+directory, rather than over an older installation, and launch `./scviewer -clean`
+once to refresh OSGi bundle caches. `-clearPersistedState` only resets the
+application model. The product's `verify` phase checks the installed OPCoach jar
+for all three platforms and fails
+if it uses the Javax namespace.
+
 Maven 3.10.x validates artifact coordinates more strictly. Tycho 5.0.4 generates
 classifiers containing paths for nested bundle jars, so `.mvn/maven.config` uses
 `maven.resolver.validation=mild` until the upstream Tycho fix is released

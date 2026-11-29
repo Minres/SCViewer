@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project name="verify-scviewer-product" default="verify-products">
+    <!-- OPCoach published incompatible Javax and Jakarta bundles as 1.3.2.
+         p2 resolution can succeed with current metadata and stale jar bytes.
+         Inspect the installed jars used to produce every platform archive. -->
+    <property name="products.directory" location="target/products"/>
+    <macrodef name="check-preferences">
+        <attribute name="platform"/>
+        <sequential>
+            <zipentry id="preferences.manifest.@{platform}" zipfile="${products.directory}/scviewer/@{platform}/plugins/com.opcoach.e4.preferences_1.3.2.jar" name="META-INF/MANIFEST.MF"/>
+            <fail message="@{platform} contains an incompatible OPCoach preferences bundle. Refresh the OPCoach caches and run mvn clean verify; see README.md.">
+                <condition>
+                    <not>
+                        <and>
+                            <resourcecontains refid="preferences.manifest.@{platform}" substring="jakarta.inject"/>
+                            <not>
+                                <resourcecontains refid="preferences.manifest.@{platform}" substring="javax.inject"/>
+                            </not>
+                        </and>
+                    </not>
+                </condition>
+            </fail>
+        </sequential>
+    </macrodef>
+    <target name="verify-products">
+        <check-preferences platform="linux/gtk/x86_64"/>
+        <check-preferences platform="win32/win32/x86_64"/>
+        <check-preferences platform="macosx/cocoa/x86_64/SCViewer.app/Contents/Eclipse"/>
+    </target>
+</project>
