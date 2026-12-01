@@ -73,7 +73,8 @@ public class SignalHoverTest {
             var control = popup.getChildren()[0];
             if (track.waveform.getWidth() > 1) assertTrue("Bit-vector hover must be tabular", control instanceof Table);
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
-            while (hoverText(control).contains("Loading value…")) {
+            String loadingText = control instanceof Table ? "Value: …" : "Loading value…";
+            while (hoverText(control).equals(loadingText)) {
                 while (display.readAndDispatch()) { }
                 assertTrue("Hover value was not loaded", System.nanoTime() < deadline);
                 Thread.sleep(5);
@@ -82,7 +83,7 @@ public class SignalHoverTest {
                 assertEquals(2, table.getColumnCount());
                 assertEquals("Format", table.getColumn(0).getText());
                 assertEquals("Value", table.getColumn(1).getText());
-                assertTrue(table.getHeaderVisible());
+                assertFalse("Hover table headers are intentionally hidden", table.getHeaderVisible());
                 assertTrue(table.getLinesVisible());
                 assertTrue(table.getColumn(0).getWidth() > 0);
                 assertTrue(table.getColumn(1).getWidth() > 0);
