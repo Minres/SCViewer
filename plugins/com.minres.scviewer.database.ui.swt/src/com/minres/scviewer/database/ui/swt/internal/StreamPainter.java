@@ -41,8 +41,14 @@ public class StreamPainter extends TrackPainter{
 
 	public void paintArea(Projection proj, Rectangle area) {
 		int trackHeight=trackEntry.height/waveCanvas.rows(stream);
+		if(trackEntry.selected) {
+			proj.setBackground(this.waveCanvas.styleProvider.getColor(WaveformColors.TRACK_BG_HIGHLITE));
+		}
+		else
+			proj.setBackground(this.waveCanvas.styleProvider.getColor(even?WaveformColors.TRACK_BG_EVEN:WaveformColors.TRACK_BG_ODD));
+		proj.setFillRule(SWT.FILL_EVEN_ODD);
+		proj.fillRectangle(area);
 		if(waveCanvas.events(stream).size()==0) {
-			proj.setFillRule(SWT.FILL_EVEN_ODD);
 			proj.setLineStyle(SWT.LINE_SOLID);
 			proj.setLineWidth(1);
 			proj.setForeground(this.waveCanvas.styleProvider.getColor(WaveformColors.LINE));
@@ -52,13 +58,6 @@ public class StreamPainter extends TrackPainter{
 		}
 		txBase=trackHeight/5;
 		txHeight=trackHeight*3/5;
-		if(trackEntry.selected) {
-			proj.setBackground(this.waveCanvas.styleProvider.getColor(WaveformColors.TRACK_BG_HIGHLITE));
-		}
-		else
-			proj.setBackground(this.waveCanvas.styleProvider.getColor(even?WaveformColors.TRACK_BG_EVEN:WaveformColors.TRACK_BG_ODD));
-		proj.setFillRule(SWT.FILL_EVEN_ODD);
-		proj.fillRectangle(area);
 
 		long scaleFactor = this.waveCanvas.getScale();
 		long beginPos = area.x;

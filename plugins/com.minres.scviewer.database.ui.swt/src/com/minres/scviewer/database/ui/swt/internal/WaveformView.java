@@ -808,7 +808,6 @@ public class WaveformView implements IWaveformView {
 						separator = true;
 					}
 					entry.currentValue = sb.toString();
-
 				}
 			}
 		});
