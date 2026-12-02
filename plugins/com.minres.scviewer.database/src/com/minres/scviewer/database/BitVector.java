@@ -9,7 +9,6 @@
 package com.minres.scviewer.database;
 
 import java.math.BigInteger;
-import java.util.Arrays;
 
 /**
  * The Class BitVector.
@@ -150,36 +149,25 @@ public class BitVector implements IEvent {
 	 * @return the string
 	 */
 	public String toHexString() {
-		int resWidth = (width - 1) / 4 + 1;
-		char[] value = getValue();
-		char[] res = new char[resWidth];
-		int start_idx = (value.length-1)%4;
-		for (int i = resWidth - 1; i >= 0; i--) {
-			int digit = 0;
-			for (int j = start_idx, jj=0; j >= 0; j--, jj++) {
-				if ((4 * i + j) < value.length) {
-					BitValue val = BitValue.fromChar(value[4 * i + jj]);
-					switch (val) {
-					case X:
-					case Z:
-						res[i] = val.toChar();
-						continue;
-					case ONE:
-						digit += 1 << j;
-						break;
-					default:
-						break;
-					}
+		int digits = (width - 1) / 4 + 1;
+		StringBuilder result = new StringBuilder(digits);
+		// Align nibbles to bit zero; only the most significant nibble may be partial.
+		for (int start = (digits - 1) * 4; start >= 0; start -= 4) {
+			int number = 0;
+			boolean unknown = false, highImpedance = false;
+			for (int bit = 0; bit < 4 && start + bit < width; bit++) {
+				switch (getValue(start + bit)) {
+				case ONE: number |= 1 << bit; break;
+				case X: unknown = true; break;
+				case Z: highImpedance = true; break;
+				default: break;
 				}
 			}
-			if(res[i]==0) {
-				res[i] = (digit < 10) ? (char)('0' + digit) : (char)('A' - 10 + digit);
-			}
-			start_idx=3;
+			// An unknown bit takes precedence over high impedance within a nibble.
+			char digit = unknown ? 'x' : highImpedance ? 'z' : "0123456789ABCDEF".charAt(number);
+			if (digit != '0' || result.length() > 0 || start == 0) result.append(digit);
 		}
-		int idx=0;
-		while(res[idx]=='0' && idx<(res.length-1)) idx++;
-		return new String( Arrays.copyOfRange(res, idx, res.length));
+		return result.toString();
 	}
 
 	/**

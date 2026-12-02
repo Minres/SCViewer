@@ -10,6 +10,7 @@ package com.minres.scviewer.database.ui;
 
 import java.math.BigInteger;
 import java.util.List;
+import java.util.Locale;
 import java.util.stream.Collectors;
 
 import com.minres.scviewer.database.BitVector;
@@ -54,7 +55,8 @@ public final class SignalValueFormatter {
             signed = (bits.charAt(0) == '1' ? number.subtract(BigInteger.ONE.shiftLeft(vector.getWidth())) : number).toString();
         }
         return List.of(new HoverValue("signed", signed), new HoverValue("unsigned", unsigned),
-                new HoverValue("hex", "0x" + groupedDigits(bits, 4)), new HoverValue("oct", "0o" + groupedDigits(bits, 3)));
+                new HoverValue("hex", "0x" + vector.toHexString().toUpperCase(Locale.ROOT)),
+                new HoverValue("oct", "0o" + groupedDigits(bits, 3)));
     }
 
     private static String groupedDigits(String bits, int groupSize) {

@@ -136,6 +136,20 @@ public class SignalHoverTest {
         assertEquals("signed: -1\nunsigned: 3\nhex: 0x3\noct: 0o3", hover(new TrackEntry(combined, null), 5));
     }
 
+    @Test public void fiveBitAddressesUseTheSameHexadecimalValueInTheWaveformAndHover() throws Exception {
+        var source = new BitVectorExpansionTest.Signal("core_trace_reg_addr_o", 5);
+        source.events.put(100, BitVector.fromString(5, "00101"));
+        source.events.put(150, BitVector.fromString(5, "01010"));
+        source.events.put(200, BitVector.fromString(5, "11111"));
+        var track = new TrackEntry(source, null);
+        assertEquals("5", ((BitVector) source.events.get(100)[0]).toHexString());
+        assertEquals("signed: 5\nunsigned: 5\nhex: 0x5\noct: 0o5", hover(track, 0));
+        assertEquals("A", ((BitVector) source.events.get(150)[0]).toHexString());
+        assertEquals("signed: 10\nunsigned: 10\nhex: 0xA\noct: 0o12", hover(track, 5));
+        assertEquals("1F", ((BitVector) source.events.get(200)[0]).toHexString());
+        assertEquals("signed: -1\nunsigned: 31\nhex: 0x1F\noct: 0o37", hover(track, 10));
+    }
+
     @Test public void singleBitSignalsAndExpandedBitsNeverCreateAHoverOrLoadEvents() {
         var bit = new BitVectorExpansionTest.Signal("bit", 1) {
             @Override public IEventList getEvents() { throw new AssertionError("Scalar hover loaded events"); }
