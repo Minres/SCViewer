@@ -35,6 +35,7 @@ import com.minres.scviewer.database.ui.IWaveformStyleProvider;
 import com.minres.scviewer.database.ui.TrackEntry;
 import com.minres.scviewer.database.ui.WaveformColors;
 import com.minres.scviewer.database.ui.IWaveformView;
+import com.minres.scviewer.database.ui.IWaveformZoom;
 import com.minres.scviewer.database.ui.swt.WaveformViewFactory;
 
 public class WaveformScrollTest {
@@ -93,6 +94,102 @@ public class WaveformScrollTest {
             target.setAccessible(true);
             return target.invoke(view, arguments);
         } catch (ReflectiveOperationException e) { throw new AssertionError(e); }
+    }
+
+    private IWaveformZoom prepareWheelScrolling() {
+        view.getStreamList().addAll(tracks(40));
+        view.setMaxTime(10000000L);
+        view.update();
+        drainEvents();
+        assertTrue("The waveform viewport must be laid out", canvas.getClientArea().width > 10);
+        IWaveformZoom zoom = view.getWaveformZoom();
+        zoom.setScale(100);
+        zoom.setMinVisibleTime(500000L);
+        canvas.getVerticalBar().setSelection(40);
+        canvas.getVerticalBar().notifyListeners(SWT.Selection, new Event());
+        drainEvents();
+        return zoom;
+    }
+
+    private Event wheel(int type, int modifiers, int count) {
+        Event event = new Event();
+        event.stateMask = modifiers;
+        event.count = count;
+        event.detail = SWT.SCROLL_LINE;
+        event.doit = true;
+        canvas.notifyListeners(type, event);
+        drainEvents();
+        return event;
+    }
+
+    @Test public void shiftedAndNativeHorizontalWheelsPanOnceInEitherDirectionWithoutVerticalMovement() {
+        IWaveformZoom zoom = prepareWheelScrolling();
+        long baseline = zoom.getMinVisibleTime();
+        long scale = zoom.getScale();
+        long step = (canvas.getClientArea().width / 10) * scale;
+        int verticalOrigin = ((Point) field(canvas, "origin")).y;
+        for (int type : new int[]{SWT.MouseWheel, SWT.MouseHorizontalWheel}) {
+            for (int modifiers : type == SWT.MouseWheel ? new int[]{SWT.SHIFT} : new int[]{SWT.SHIFT, 0}) {
+                assertFalse(wheel(type, modifiers, -3).doit);
+                assertEquals("Each event must pan exactly once", baseline + step, zoom.getMinVisibleTime());
+                assertFalse(wheel(type, modifiers, 3).doit);
+                assertEquals(baseline, zoom.getMinVisibleTime());
+                assertEquals(scale, zoom.getScale());
+                assertEquals(verticalOrigin, ((Point) field(canvas, "origin")).y);
+            }
+        }
+    }
+
+    @Test public void horizontalPanningReachesAndClampsAtBothRecordingEdges() {
+        IWaveformZoom zoom = prepareWheelScrolling();
+        long scale = zoom.getScale();
+        long duration = zoom.getMaxVisibleTime() - zoom.getMinVisibleTime();
+        long maximum = (10000000L - duration) / scale * scale;
+        zoom.setMinVisibleTime(maximum - scale);
+        wheel(SWT.MouseWheel, SWT.SHIFT, -3);
+        assertEquals(maximum, zoom.getMinVisibleTime());
+        wheel(SWT.MouseHorizontalWheel, SWT.SHIFT, -3);
+        assertEquals(maximum, zoom.getMinVisibleTime());
+        zoom.setMinVisibleTime(Long.MAX_VALUE);
+        assertEquals(maximum, zoom.getMinVisibleTime());
+        zoom.setMinVisibleTime(scale);
+        wheel(SWT.MouseHorizontalWheel, SWT.SHIFT, 3);
+        assertEquals(0, zoom.getMinVisibleTime());
+        wheel(SWT.MouseWheel, SWT.SHIFT, 3);
+        assertEquals(0, zoom.getMinVisibleTime());
+        zoom.setMinVisibleTime(Long.MIN_VALUE);
+        assertEquals(0, zoom.getMinVisibleTime());
+        view.setMaxTime(duration / 2);
+        zoom.setMinVisibleTime(scale);
+        assertEquals("A recording shorter than the viewport must stay at its start", 0, zoom.getMinVisibleTime());
+    }
+
+    @Test public void controlWheelZoomsOnceAndZeroCountDoesNothing() {
+        IWaveformZoom zoom = prepareWheelScrolling();
+        int verticalOrigin = ((Point) field(canvas, "origin")).y;
+        for (int type : new int[]{SWT.MouseWheel, SWT.MouseHorizontalWheel}) {
+            zoom.setScale(100);
+            zoom.setMinVisibleTime(500000L);
+            long baseline = zoom.getMinVisibleTime();
+            assertFalse(wheel(type, SWT.SHIFT, 0).doit);
+            assertEquals(baseline, zoom.getMinVisibleTime());
+            assertFalse(wheel(type, SWT.CTRL, 0).doit);
+            assertEquals(100, zoom.getScale());
+            assertFalse(wheel(type, SWT.CTRL | SWT.SHIFT, -3).doit);
+            assertEquals("The display filter and widget listener must not both zoom", 110, zoom.getScale());
+            assertEquals(verticalOrigin, ((Point) field(canvas, "origin")).y);
+        }
+    }
+
+    @Test public void unmodifiedVerticalWheelRetainsNativeScrolling() {
+        IWaveformZoom zoom = prepareWheelScrolling();
+        long baseline = zoom.getMinVisibleTime();
+        long scale = zoom.getScale();
+        Event event = wheel(SWT.MouseWheel, 0, -3);
+        assertTrue("Native vertical scrolling must remain enabled", event.doit);
+        assertEquals(SWT.MouseWheel, event.type);
+        assertEquals(baseline, zoom.getMinVisibleTime());
+        assertEquals(scale, zoom.getScale());
     }
 
     @Test public void aliasesResizeTheNameColumnAndExposeTheRecordedPathInTheTooltip() {

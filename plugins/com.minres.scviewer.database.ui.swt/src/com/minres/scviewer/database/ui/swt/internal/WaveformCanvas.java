@@ -662,15 +662,11 @@ public class WaveformCanvas extends Canvas implements IWaveformZoom{
 
 	@Override
 	public void setMinVisibleTime(long time) {
-		long duration = getMaxVisibleTime()-getMinVisibleTime();
-		if(time>0) {
-			if((time+duration)<getMaxTime()) {
-				int scaledTime = (int) (time / getScale());
-				setOrigin(-scaledTime, origin.y);
-			}
-		} else {
-			setOrigin(0, origin.y);
-		}
+		long duration = (long) getClientArea().width * getScale();
+		long maximum = Math.max(0, getMaxTime()-duration);
+		long clamped = Math.max(0, Math.min(time, maximum));
+		int scaledTime = (int) Math.min(clamped/getScale(), Integer.MAX_VALUE);
+		setOrigin(-scaledTime, origin.y);
 	}
 
 	@Override

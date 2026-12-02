@@ -346,21 +346,23 @@ public class WaveformView implements IWaveformView {
 		public void handleEvent(Event e) {
 			switch (e.type) {
 			case SWT.MouseWheel:
+			case SWT.MouseHorizontalWheel:
+				if (e.count == 0) break;
 				if((e.stateMask & SWT.CTRL) != 0) {
 					if(e.count<0) // up scroll
 						waveformCanvas.setScale(waveformCanvas.getScale()*11/10);
 					else // down scroll
 						waveformCanvas.setScale(waveformCanvas.getScale()*10/11);
 					e.doit=false;
-				} else if((e.stateMask & SWT.SHIFT) != 0) {
-					long upper = waveformCanvas.getMaxVisibleTime();
+				} else if(e.type == SWT.MouseHorizontalWheel || (e.stateMask & SWT.SHIFT) != 0) {
 					long lower = waveformCanvas.getMinVisibleTime();
-					long duration = upper-lower;
+					long step = Math.max(1, waveformCanvas.getClientArea().width/10) * waveformCanvas.getScale();
 					if(e.count<0) { // up scroll
-						long newLower = Math.min(waveformCanvas.getMaxTime()-duration, lower+duration/10);
+						long remaining = Math.max(0, waveformCanvas.getMaxTime()-lower);
+						long newLower = lower+Math.min(step, remaining);
 						waveformCanvas.setMinVisibleTime(newLower);
 					} else {// down scroll
-						long newLower = Math.max(0, lower-duration/10);
+						long newLower = Math.max(0, lower-step);
 						waveformCanvas.setMinVisibleTime(newLower);
 					}
 					e.doit=false;
@@ -533,6 +535,7 @@ public class WaveformView implements IWaveformView {
 		waveformCanvas.addListener(SWT.MouseUp, waveformMouseListener);
 		waveformCanvas.addListener(SWT.MouseMove, waveformMouseListener);
 		waveformCanvas.addListener(SWT.MouseWheel, waveformMouseListener);
+		waveformCanvas.addListener(SWT.MouseHorizontalWheel, waveformMouseListener);
 
 		nameListScrolled.getVerticalBar().addListener(SWT.Selection,
 				e -> synchronizeVerticalScroll(nameListScrolled.getOrigin().y));
@@ -569,17 +572,24 @@ public class WaveformView implements IWaveformView {
 			nameList.setToolTipText(track != null && track.getAlias() != null ? track.waveform.getFullName() : null);
 		});
 		nameList.addListener(SWT.MouseExit, event -> nameList.setToolTipText(null));
-	    // This is the filter that prevents the default handling of mouse wheel in waveformCanvas
-	    getControl().getDisplay().addFilter(SWT.MouseWheel, new Listener() {
-	        @Override
-	        public void handleEvent(Event e) {
-	            // Check if it's the correct widget
-	            if(e.widget.equals(waveformCanvas) && (e.stateMask & SWT.CTRL) != 0) {
-	            	waveformMouseListener.handleEvent(e);
-	                e.doit = false;
-	            }
-	        }
-	    });
+		// Handle modified and horizontal wheel events before native scrolling, once.
+		Listener wheelFilter = event -> {
+			if (event.widget == waveformCanvas && (event.type == SWT.MouseHorizontalWheel
+					|| (event.stateMask & (SWT.CTRL | SWT.SHIFT)) != 0)) {
+				waveformMouseListener.handleEvent(event);
+				event.doit = false;
+				event.type = SWT.None;
+			}
+		};
+		var display = waveformCanvas.getDisplay();
+		display.addFilter(SWT.MouseWheel, wheelFilter);
+		display.addFilter(SWT.MouseHorizontalWheel, wheelFilter);
+		waveformCanvas.addDisposeListener(event -> {
+			if (!display.isDisposed()) {
+				display.removeFilter(SWT.MouseWheel, wheelFilter);
+				display.removeFilter(SWT.MouseHorizontalWheel, wheelFilter);
+			}
+		});
 		getControl().addListener(SWT.Resize, e -> queueVerticalLayout());
 	}
 
