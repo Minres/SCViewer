@@ -33,6 +33,7 @@ import com.minres.scviewer.database.ui.swt.IToolTipHelpTextProvider;
 /** Owns the hover popup and its UI-thread listeners and dismissal timer. */
 class ToolTipHandler implements AutoCloseable {
     private static final int HOVER_YOFFSET = 1;
+    private static final int BORDER_WIDTH = 1;
     private static final int EXIT_CHECK_INTERVAL = 100;
     private static final int[] SOURCE_EVENTS = {
             SWT.Dispose, SWT.KeyDown, SWT.MouseHover, SWT.MouseDown, SWT.MouseMove, SWT.MouseExit
@@ -121,7 +122,16 @@ class ToolTipHandler implements AutoCloseable {
         popup.setForeground(control.getForeground());
         GridLayout layout = new GridLayout(1, true);
         layout.verticalSpacing = layout.horizontalSpacing = layout.marginWidth = layout.marginHeight = 0;
-        popup.setLayout(new FillLayout());
+        FillLayout popupLayout = new FillLayout();
+        popupLayout.marginWidth = popupLayout.marginHeight = BORDER_WIDTH;
+        popup.setLayout(popupLayout);
+        popup.addPaintListener(paint -> {
+            Rectangle bounds = popup.getClientArea();
+            if (bounds.width == 0 || bounds.height == 0) return;
+            paint.gc.setForeground(popup.getForeground());
+            paint.gc.setLineWidth(BORDER_WIDTH);
+            paint.gc.drawRectangle(bounds.x, bounds.y, bounds.width - 1, bounds.height - 1);
+        });
         ScrolledComposite scroll = new ScrolledComposite(popup, SWT.H_SCROLL | SWT.V_SCROLL);
         Composite content = new Composite(scroll, SWT.NONE);
         content.setLayout(layout);
@@ -149,7 +159,7 @@ class ToolTipHandler implements AutoCloseable {
         Rectangle area = parentShell.getMonitor().getClientArea();
         Point size = content.getSize();
         Rectangle viewport = scroll.computeTrim(0, 0, size.x, size.y);
-        Rectangle bounds = popup.computeTrim(0, 0, viewport.width, viewport.height);
+        Rectangle bounds = popup.computeTrim(0, 0, viewport.width + 2 * BORDER_WIDTH, viewport.height + 2 * BORDER_WIDTH);
         popup.setSize(Math.min(bounds.width, area.width), Math.min(bounds.height, area.height));
         popup.layout(true, true);
         setHoverLocation(popup, tipPosition);
