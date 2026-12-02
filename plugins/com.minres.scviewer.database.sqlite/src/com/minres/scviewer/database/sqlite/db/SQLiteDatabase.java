@@ -63,20 +63,23 @@ public class SQLiteDatabase implements IDatabase {
 
 	@Override
 	public void close(ResultSet resultSet, Statement statement, Connection connection) {
-		try {
-			if(resultSet!=null) resultSet.close();
-			if(statement!=null) statement.close();
-			if(connection!=null) connection.close();
-		} catch (SQLException e) {}
-
+		closeResources(resultSet, statement, connection);
 	}
 
 	@Override
 	public void close(PreparedStatement preparedStatement, Connection connection) {
-		try {
-			preparedStatement.close();
-			connection.close();
-		} catch (SQLException e) {}
+		closeResources(preparedStatement, connection);
+	}
+
+	private void closeResources(AutoCloseable... resources) {
+		for (AutoCloseable resource : resources) {
+			if (resource == null) continue;
+			try { resource.close(); }
+			catch (Exception e) {
+				System.getLogger(SQLiteDatabase.class.getName()).log(System.Logger.Level.WARNING,
+						"Cannot close SQLite resource", e);
+			}
+		}
 	}
 
 	@Override

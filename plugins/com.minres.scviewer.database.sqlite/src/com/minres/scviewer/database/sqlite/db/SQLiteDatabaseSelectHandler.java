@@ -79,19 +79,10 @@ public class SQLiteDatabaseSelectHandler<T> extends AbstractDatabaseHandler<T> {
 			InstantiationException, IllegalAccessException,
 			IntrospectionException, InvocationTargetException, IllegalArgumentException, NoSuchMethodException, SecurityException {
 
-		Connection connection = null;
-		Statement statement = null;
-		ResultSet resultSet = null;
-
-		try {
-			connection = databaseConnectionFactory.createConnection();
-			statement = connection.createStatement();
-			resultSet = statement.executeQuery(query);
-
+		try (Connection connection = databaseConnectionFactory.createConnection();
+				Statement statement = connection.createStatement();
+				ResultSet resultSet = statement.executeQuery(query)) {
 			return createObjects(resultSet);
-
-		} finally {
-			databaseConnectionFactory.close(resultSet, statement, connection);
 		}
 	}
 

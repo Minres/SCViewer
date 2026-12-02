@@ -23,8 +23,14 @@ import com.minres.scviewer.database.tx.ITxRelation;
 
 /** UI-owned, bounded snapshots. Accessors never call recording code on the UI thread. */
 public final class AsyncTransactionData implements AutoCloseable {
-    public record Snapshot(List<ITxAttribute> attributes, List<ITxRelation> incoming, List<ITxRelation> outgoing) { }
-    private static final Snapshot EMPTY = new Snapshot(List.of(), List.of(), List.of());
+    public enum State { LOADING, READY, FAILED }
+    public record Snapshot(List<ITxAttribute> attributes, List<ITxRelation> incoming, List<ITxRelation> outgoing,
+            State state, RuntimeException failure) {
+        public Snapshot(List<ITxAttribute> attributes, List<ITxRelation> incoming, List<ITxRelation> outgoing) {
+            this(attributes, incoming, outgoing, State.READY, null);
+        }
+    }
+    private static final Snapshot EMPTY = new Snapshot(List.of(), List.of(), List.of(), State.LOADING, null);
     private final Map<ITx, Snapshot> values = new IdentityHashMap<>();
     private final Map<ITx, Job> jobs = new IdentityHashMap<>();
     private final java.util.ArrayDeque<ITx> order = new java.util.ArrayDeque<>();
@@ -54,8 +60,7 @@ public final class AsyncTransactionData implements AutoCloseable {
                         dispatch.accept(() -> {
                             if (closed || jobs.get(tx) != this) return;
                             jobs.remove(tx);
-                            if (values.size() >= 512) values.remove(order.removeFirst());
-                            values.put(tx, loaded); order.addLast(tx);
+                            cache(tx, loaded);
                             changed.accept(tx);
                         });
                         return Status.OK_STATUS;
@@ -64,7 +69,7 @@ public final class AsyncTransactionData implements AutoCloseable {
                         return Status.CANCEL_STATUS;
                     } catch (RuntimeException e) {
                         dispatch.accept(() -> {
-                            if (!closed && jobs.get(tx) == this) { jobs.remove(tx); values.put(tx, EMPTY); order.addLast(tx); changed.accept(tx); }
+                            if (!closed && jobs.get(tx) == this) { jobs.remove(tx); cache(tx, new Snapshot(List.of(), List.of(), List.of(), State.FAILED, e)); changed.accept(tx); }
                         });
                         return new Status(IStatus.ERROR, "com.minres.scviewer.database.ui.swt", "Cannot load transaction details", e);
                     } finally { monitor.done(); }
@@ -74,7 +79,24 @@ public final class AsyncTransactionData implements AutoCloseable {
         }
         return EMPTY;
     }
-    public boolean isReady(ITx tx) { return values.containsKey(tx); }
+    private void cache(ITx tx, Snapshot snapshot) {
+        if (values.size() >= 512) values.remove(order.removeFirst());
+        values.put(tx, snapshot);
+        order.addLast(tx);
+    }
+    public boolean isReady(ITx tx) {
+        Snapshot value = values.get(tx);
+        return value != null && value.state() == State.READY;
+    }
+    /** Retry a failed read on the owning UI thread. Pending and successful reads are preserved. */
+    public Snapshot retry(ITx tx) {
+        Snapshot value = values.get(tx);
+        if (value != null && value.state() == State.FAILED) {
+            values.remove(tx);
+            order.removeIf(entry -> entry == tx);
+        }
+        return get(tx);
+    }
     @Override public void close() {
         closed = true;
         jobs.values().forEach(Job::cancel);

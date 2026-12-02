@@ -421,6 +421,26 @@ public class WaveformScrollTest {
         } finally { if (dialog.getShell() != null && !dialog.getShell().isDisposed()) dialog.close(); }
     }
 
+    @Test public void signalLabelFontIsReusedReplacedAndDisposedWithCanvas() throws Exception {
+        var method = canvas.getClass().getDeclaredMethod("signalFont", org.eclipse.swt.graphics.GC.class);
+        method.setAccessible(true);
+        Font cached;
+        Font replacement;
+        Font larger = new Font(display, "monospace", 32, SWT.NORMAL);
+        var gc = new org.eclipse.swt.graphics.GC(canvas);
+        try {
+            cached = (Font)method.invoke(canvas, gc);
+            assertSame(cached, method.invoke(canvas, gc));
+            gc.setFont(larger);
+            replacement = (Font)method.invoke(canvas, gc);
+            assertNotSame(cached, replacement);
+            assertTrue(cached.isDisposed());
+            assertFalse(replacement.isDisposed());
+        } finally { gc.dispose(); larger.dispose(); }
+        canvas.dispose();
+        assertTrue(replacement.isDisposed());
+    }
+
     @Test public void lazySignalReadsStayOffSwtAndQueuedUpdatesSurviveDisposal() throws Exception {
         var reads = new java.util.concurrent.atomic.AtomicInteger();
         var source = new BitVectorExpansionTest.Signal("lazy", 4) {

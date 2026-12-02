@@ -38,6 +38,7 @@ class FstFileParser {
 	    	FstLibrary.fstReaderIterateHierRewind(fst);
 	    	Pointer p = FstLibrary.fstReaderIterateHier(fst);
 	    	while(p!=null && !p.equals(Pointer.NULL)) {
+			com.minres.scviewer.database.ReadCancellation.check();
 	    		int hierType = FstLibrary.getHierType(p);
 		    	HierType type = HierType.values()[hierType];
 	    		switch(type) {

@@ -239,11 +239,12 @@ public class TextDbLoader implements IWaveformDbLoader {
 			mapDbFile.deleteOnExit();
 		}
 		TextDbParser parser = new TextDbParser(this);
-		try {
-
+		try (InputStream is = new BufferedInputStream(new FileInputStream(file));
+				InputStream input = fType==FileType.GZIP ? new GZIPInputStream(is) : fType==FileType.LZ4 ? new FramedLZ4CompressorInputStream(is) : is) {
 			parser.txSink = mapDb.hashMap("transactions", Serializer.LONG, Serializer.JAVA).create();
-			InputStream is = new BufferedInputStream(new FileInputStream(file));
-			parser.parseInput(fType==FileType.GZIP ? new GZIPInputStream(is) : fType==FileType.LZ4? new FramedLZ4CompressorInputStream(is) : is);
+			parser.parseInput(input);
+		} catch (java.util.concurrent.CancellationException e) {
+			throw e;
 		} catch (IllegalArgumentException | IndexOutOfBoundsException e) {
 		} catch (Exception e) {
 			throw new InputFormatException(e.toString());
@@ -337,6 +338,7 @@ public class TextDbLoader implements IWaveformDbLoader {
 				String curLine = reader.readLine();
 				String nextLine = null;
 				while ((nextLine = reader.readLine()) != null && curLine != null) {
+					com.minres.scviewer.database.ReadCancellation.check();
 					curLine = parseLine(curLine, nextLine, false);
 				}
 				if (curLine != null)
@@ -379,6 +381,7 @@ public class TextDbLoader implements IWaveformDbLoader {
 		 * @throws InputFormatException Signals that the input format is wrong
 		 */
 		private String parseLine(String curLine, String nextLine, boolean last) throws IOException, InputFormatException {
+			com.minres.scviewer.database.ReadCancellation.check();
 			if(curLine.charAt(0)=='t') {
 				String[] tokens = curLine.split(" ");
 				//if ("tx_record_attribute".equals(tokens[0]) && tokens.length>4) {
@@ -400,6 +403,7 @@ public class TextDbLoader implements IWaveformDbLoader {
 					if (nextLine != null && nextLine.charAt(0) == 'a') {
 						int idx = 0;
 						while (nextLine != null && nextLine.charAt(0) == 'a') {
+							com.minres.scviewer.database.ReadCancellation.check();
 							String[] attrTokens = nextLine.split("\\s+");
 							TxAttributeType attrType = gen.beginAttrs.get(idx);
 							TxAttribute attr = new TxAttribute(attrType, getAttrString(attrType, attrTokens[1]));
@@ -430,6 +434,7 @@ public class TextDbLoader implements IWaveformDbLoader {
 					if (nextLine != null && nextLine.charAt(0) == 'a') {
 						int idx = 0;
 						while (nextLine != null && nextLine.charAt(0) == 'a') {
+							com.minres.scviewer.database.ReadCancellation.check();
 							String[] attrTokens = nextLine.split("\\s+");
 							TxAttributeType attrType = gen.endAttrs.get(idx);
 							TxAttribute attr = new TxAttribute(attrType, getAttrString(attrType, attrTokens[1]));

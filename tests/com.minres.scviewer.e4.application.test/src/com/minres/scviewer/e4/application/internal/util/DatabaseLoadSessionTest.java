@@ -62,6 +62,27 @@ public class DatabaseLoadSessionTest {
     }
 
     @Test(timeout = 10000)
+    public void closeCancelsAnInProgressCooperativeLoader() throws Exception {
+        Database db = new Database() {
+            @Override public boolean load(File file) {
+                loadedFiles.add(file);
+                entered.countDown();
+                while (true) com.minres.scviewer.database.ReadCancellation.check();
+            }
+        };
+        DatabaseLoadSession session = new DatabaseLoadSession(db, List.of(new File("first"), new File("second")),
+                event -> fail("Cancelled load must not notify"), status -> fail("Cancelled load must not finish"));
+        try {
+            session.schedule(0);
+            assertTrue(db.entered.await(5, TimeUnit.SECONDS));
+            session.close();
+            assertTrue(db.closed.await(5, TimeUnit.SECONDS));
+            assertEquals(List.of(new File("first")), db.loadedFiles);
+            assertEquals(0, db.listenersAtClose);
+        } finally { session.close(); }
+    }
+
+    @Test(timeout = 10000)
     public void closeDuringLoadDoesNotWaitOrPublishAndSkipsRemainingFiles() throws Exception {
         Database db = new Database();
         db.block = true;

@@ -8,22 +8,17 @@
  *******************************************************************************/
 package com.minres.scviewer.database.ui.swt.internal;
 
-import java.math.BigInteger;
-import java.util.Arrays;
-import java.util.Collection;
 
-import javax.swing.JPanel;
 
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.Color;
 import org.eclipse.swt.graphics.Font;
-import org.eclipse.swt.graphics.FontData;
 import org.eclipse.swt.graphics.GC;
 import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.graphics.Rectangle;
-import org.eclipse.swt.widgets.Display;
 
 import com.minres.scviewer.database.BitVector;
+import com.minres.scviewer.database.BitValue;
 import com.minres.scviewer.database.DoubleVal;
 import com.minres.scviewer.database.EventEntry;
 import com.minres.scviewer.database.IEvent;
@@ -61,11 +56,6 @@ public class SignalPainter extends TrackPainter {
 			fromMap = other.fromMap;
 		}
 	}
-
-	/**
-	 * 
-	 */
-	private static final JPanel DUMMY_PANEL = new JPanel();
 
 	private final WaveformCanvas waveCanvas;
 
@@ -171,14 +161,19 @@ public class SignalPainter extends TrackPainter {
 			if(trackEntry.waveDisplay==TrackEntry.WaveDisplay.DEFAULT)
 				return new MultiBitStencil(gc);
 			else
-				return new MultiBitStencilAnalog(entries, left.value, 
+				return analogStencil(false,
 						trackEntry.waveDisplay==TrackEntry.WaveDisplay.CONTINOUS,
 						trackEntry.valueDisplay==TrackEntry.ValueDisplay.SIGNED);
 		} else if (val instanceof DoubleVal)
-			return new RealStencil(entries, left.value, trackEntry.waveDisplay==TrackEntry.WaveDisplay.CONTINOUS);
+			return analogStencil(true, trackEntry.waveDisplay==TrackEntry.WaveDisplay.CONTINOUS, false);
 		else
 			return null;
 	}
+
+    private SignalStencil analogStencil(boolean real, boolean continuous, boolean signed) {
+        AnalogRange range = waveCanvas.range(trackEntry.waveform, signed);
+        return range == null ? null : real ? new RealStencil(range, continuous) : new MultiBitStencilAnalog(range, continuous, signed);
+    }
 
 	private interface SignalStencil {
 
@@ -189,28 +184,24 @@ public class SignalPainter extends TrackPainter {
 
 	private class MultiBitStencil implements SignalStencil {
 
-		private java.awt.Font tmpAwtFont;
-		private int height;
-		private Font font;
+		private final Font font;
 
 		public MultiBitStencil(GC gc) {
-			FontData fd = gc.getFont().getFontData()[0];
-			height = gc.getDevice().getDPI().y * fd.getHeight() / 72;
-			tmpAwtFont = new java.awt.Font(fd.getName(), fd.getStyle(), (height+1)*3/4); // determines the length of the box
-			font = new Font(Display.getCurrent(), "monospace", (height+1)/2, 0); // determines the size of the labels
+			font = waveCanvas.signalFont(gc);
 		}
-		public void dispose() {
-			font.dispose();
-		}
+		public void dispose() { }
 
 		public void draw(Projection proj, Rectangle area, IEvent left, IEvent right, int xBegin, int xEnd, boolean multiple) {
 			Color colorBorder = waveCanvas.styleProvider.getColor(WaveformColors.SIGNAL_CHANGE);
 			BitVector last = (BitVector) left;
-			if (Arrays.toString(last.getValue()).contains("X")) {
-				colorBorder = waveCanvas.styleProvider.getColor(WaveformColors.SIGNALX);
-			} else if (Arrays.toString(last.getValue()).contains("Z")) {
-				colorBorder = waveCanvas.styleProvider.getColor(WaveformColors.SIGNALZ);
-			}
+            boolean unknown = false, highImpedance = false;
+            for (int bit = 0; bit < last.getWidth(); bit++) {
+                BitValue value = last.getValue(bit);
+                if (value == BitValue.X) { unknown = true; break; }
+                highImpedance |= value == BitValue.Z;
+            }
+            if (unknown) colorBorder = waveCanvas.styleProvider.getColor(WaveformColors.SIGNALX);
+            else if (highImpedance) colorBorder = waveCanvas.styleProvider.getColor(WaveformColors.SIGNALZ);
 			int width = xEnd - xBegin;
 			switch(width) {
 			default: {
@@ -243,22 +234,26 @@ public class SignalPainter extends TrackPainter {
 					xBegin = area.x;
 					width = xEnd - xBegin;
 				}
-				Point bb = new Point(DUMMY_PANEL.getFontMetrics(tmpAwtFont).stringWidth(label), height);
-				String ext = "";
-				while(width<bb.x && label.length()>1) {
-					label = label.substring(0, label.length()-1);
-					ext="+";
-					bb = new Point(DUMMY_PANEL.getFontMetrics(tmpAwtFont).stringWidth(label +ext), height);
-				}
-				if (width > (bb.x+1)) {
-					Rectangle old = proj.getClipping();
-					proj.setClipping(xBegin + 3, yOffsetT, xEnd - xBegin - 5, yOffsetB - yOffsetT);
-					Font old_font = proj.getGC().getFont();
-					proj.getGC().setFont(font);
-					proj.drawText(label+ext, xBegin + 3, yOffsetM - bb.y / 2 - 1);
-					proj.setClipping(old);
-					proj.getGC().setFont(old_font);
-				}
+                GC gc = proj.getGC();
+                Font previous = gc.getFont();
+                Rectangle clipping = proj.getClipping();
+                try {
+                    gc.setFont(font);
+                    Point bb = gc.textExtent(label);
+                    String ext = "";
+                    while (width - 6 < bb.x && label.length() > 1) {
+                        label = label.substring(0, label.length() - 1);
+                        ext = "+";
+                        bb = gc.textExtent(label + ext);
+                    }
+                    if (width > bb.x + 6) {
+                        proj.setClipping(xBegin + 3, yOffsetT, xEnd - xBegin - 5, yOffsetB - yOffsetT);
+                        proj.drawText(label + ext, xBegin + 3, yOffsetM - bb.y / 2);
+                    }
+                } finally {
+                    proj.setClipping(clipping);
+                    gc.setFont(previous);
+                }
 				break;
 			}
 			case 2:
@@ -279,44 +274,18 @@ public class SignalPainter extends TrackPainter {
 
 		final boolean continous;
 		final boolean signed;
-		private BigInteger maxVal;
-		private BigInteger minVal;
-		int yRange = (yOffsetB-yOffsetT);
-		public MultiBitStencilAnalog(IEventList entries, Object left, boolean continous, boolean signed) {
-			this.continous=continous;
-			this.signed=signed;
-			Collection<EventEntry> ievents = entries.entrySet();
-			minVal=signed?((BitVector)left).toSignedValue():((BitVector)left).toUnsignedValue();
-			if(!ievents.isEmpty()) {
-				maxVal=minVal;
-				for (EventEntry tp : ievents)
-					for(IEvent e: tp.events) {
-						BigInteger v = signed?((BitVector)e).toSignedValue():((BitVector)e).toUnsignedValue();
-						maxVal=maxVal.max(v);
-						minVal=minVal.min(v);
-					}
-				if(maxVal==minVal) {
-					maxVal=maxVal.subtract(BigInteger.ONE);
-					minVal=minVal.add(BigInteger.ONE);
-				}
-			} else {
-				minVal=minVal.subtract(BigInteger.ONE);
-				maxVal=minVal.multiply(BigInteger.valueOf(2));
-			}
-
-		}
+        private final AnalogRange range;
+        public MultiBitStencilAnalog(AnalogRange range, boolean continous, boolean signed) {
+            this.range = range; this.continous = continous; this.signed = signed;
+        }
 
 		public void dispose() {	}
 
 		public void draw(Projection proj, Rectangle area, IEvent left, IEvent right, int xBegin, int xEnd, boolean multiple) {
-			BigInteger leftVal = signed?((BitVector)left).toSignedValue():((BitVector)left).toUnsignedValue();
-			BigInteger rightVal= signed?((BitVector)right).toSignedValue():((BitVector)right).toUnsignedValue();
-			proj.setForeground(waveCanvas.styleProvider.getColor(WaveformColors.SIGNAL_REAL));
-			BigInteger range = maxVal.subtract(minVal);
-			// ((leftVal-minVal) * yRange / range);
-			int yOffsetLeft = leftVal.subtract(minVal).multiply(BigInteger.valueOf(yRange)).divide(range).intValue();
-			// ((rightVal-minVal) * yRange / range);
-			int yOffsetRight = rightVal.subtract(minVal).multiply(BigInteger.valueOf(yRange)).divide(range).intValue();
+            BitVector leftBits = (BitVector) left, rightBits = (BitVector) right;
+            proj.setForeground(waveCanvas.styleProvider.getColor(WaveformColors.SIGNAL_REAL));
+            int yOffsetLeft = range.offset(signed ? leftBits.toSignedValue() : leftBits.toUnsignedValue(), yOffsetB-yOffsetT);
+            int yOffsetRight = range.offset(signed ? rightBits.toSignedValue() : rightBits.toUnsignedValue(), yOffsetB-yOffsetT);
 			if(continous) {
 				if (xEnd > maxPosX) {
 					proj.drawLine(xBegin, yOffsetB-yOffsetLeft, maxPosX, yOffsetB-yOffsetRight);
@@ -389,47 +358,18 @@ public class SignalPainter extends TrackPainter {
 
 	private class RealStencil implements SignalStencil {
 
-		double minVal;
-		double range;
-
-		final double scaleFactor = 1.05;
-
-		boolean continous=true;
-
-		public RealStencil(IEventList entries, Object left, boolean continous) {
-			this.continous=continous;
-			Collection<EventEntry> values = entries.entrySet();
-			minVal=((DoubleVal) left).value;
-			range=2.0;
-			if(!values.isEmpty()) {
-				double maxVal=minVal;
-				for (EventEntry val : values)
-					for(IEvent e:val.events) {
-						double v = ((DoubleVal)e).value;
-						if(Double.isNaN(maxVal))
-							maxVal=v;
-						else if(!Double.isNaN(v))
-							maxVal=Math.max(maxVal, v);
-						if(Double.isNaN(minVal))
-							minVal=v;
-						else if(!Double.isNaN(v))
-							minVal=Math.min(minVal, v);
-					}
-				if(Double.isNaN(maxVal)){
-					maxVal=minVal=0.0;
-				}
-				range = (maxVal-minVal)*scaleFactor;
-				double avg = (maxVal+minVal)/2.0;
-				minVal=avg-(avg-minVal)*scaleFactor;
-			}
-		}
+        private final AnalogRange range;
+        private final boolean continous;
+        public RealStencil(AnalogRange range, boolean continous) {
+            this.range = range; this.continous = continous;
+        }
 
 		public void dispose() {	}
 
 		public void draw(Projection proj, Rectangle area, IEvent left, IEvent right, int xBegin, int xEnd, boolean multiple) {
 			double leftVal = ((DoubleVal) left).value;
 			double rightVal= ((DoubleVal) right).value;
-			if(Double.isNaN(leftVal)) {
+			if(!Double.isFinite(leftVal)) {
 				Color color = waveCanvas.styleProvider.getColor(WaveformColors.SIGNAL_NAN);
 				int width = xEnd - xBegin;
 				if (width > 1) {
@@ -449,8 +389,8 @@ public class SignalPainter extends TrackPainter {
 				}
 			} else {				
 				proj.setForeground(waveCanvas.styleProvider.getColor(WaveformColors.SIGNAL_REAL));
-				int yOffsetLeft = (int) ((leftVal-minVal) * (yOffsetB-yOffsetT) / range);
-				int yOffsetRight = Double.isNaN(rightVal)?yOffsetLeft:(int) ((rightVal-minVal) * (yOffsetB-yOffsetT) / range);
+				int yOffsetLeft = range.offset(leftVal, yOffsetB-yOffsetT);
+				int yOffsetRight = !Double.isFinite(rightVal)?yOffsetLeft:range.offset(rightVal, yOffsetB-yOffsetT);
 				if(continous) {
 					if (xEnd > maxPosX) {
 						proj.drawLine(xBegin, yOffsetB-yOffsetLeft, maxPosX, yOffsetB-yOffsetRight);

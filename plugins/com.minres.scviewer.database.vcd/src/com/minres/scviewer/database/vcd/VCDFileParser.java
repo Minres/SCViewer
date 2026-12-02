@@ -9,18 +9,25 @@
 package com.minres.scviewer.database.vcd;
 
 import java.io.*;
+import java.nio.charset.StandardCharsets;
 import java.text.ParseException;
-import java.util.*;
+import java.util.HashMap;
+import java.util.concurrent.CancellationException;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import com.minres.scviewer.database.BitValue;
 import com.minres.scviewer.database.BitVector;
 import com.minres.scviewer.database.IWaveformDb;
+import com.minres.scviewer.database.InputFormatException;
+import com.minres.scviewer.database.ReadCancellation;
 
 class VCDFileParser {
 	private StreamTokenizer tokenizer;
 	private IVCDDatabaseBuilder traceBuilder;
 	private HashMap<String, Integer> nameToNetMap = new HashMap<>();
-	private long timeScaleFactor;
+	private long timeScaleFactor = 1;
+	private static final Pattern TIMESCALE = Pattern.compile("(1|10|100)(fs|ps|ns|us|ms|s)");
 	private boolean stripNetWidth;
 	private boolean replaceColon;
 	long currentTime;
@@ -30,8 +37,8 @@ class VCDFileParser {
 		this.replaceColon=false;
 	}
 
-	public boolean load(InputStream is, IVCDDatabaseBuilder builder) {
-		tokenizer = new StreamTokenizer(new BufferedReader(new InputStreamReader(is)));
+	public boolean load(InputStream is, IVCDDatabaseBuilder builder) throws InputFormatException {
+		tokenizer = new StreamTokenizer(new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8)));
 		tokenizer.resetSyntax();
 		tokenizer.wordChars(33, 126);
 		tokenizer.whitespaceChars('\r', '\r');
@@ -44,9 +51,10 @@ class VCDFileParser {
 			while (parseDefinition());
 			while (parseTransition());
 			return true;
-		} catch (Exception exc) {
-			exc.printStackTrace();
-			return false;
+		} catch (CancellationException exc) {
+			throw exc;
+		} catch (IOException | ParseException | IllegalArgumentException | ArithmeticException exc) {
+			throw new InputFormatException("Cannot parse VCD at line " + tokenizer.lineno() + ": " + exc.getMessage(), exc);
 		}
 	}
 
@@ -99,62 +107,38 @@ class VCDFileParser {
 	}
 
 	private void parseComment() throws IOException {
-		nextToken();
-		StringBuilder s = new StringBuilder();
-		s.append(tokenizer.sval);
-		nextToken();
-		while(!tokenizer.sval.equals("$end")){
-			s.append(" ").append(tokenizer.sval);
-			nextToken();
+		StringBuilder comment = new StringBuilder();
+		while (nextToken()) {
+			if ("$end".equals(tokenizer.sval)) {
+				replaceColon |= comment.toString().contains("ARTERIS Architecture");
+				return;
+			}
+			comment.append(' ').append(tokenizer.sval);
 		}
-		replaceColon|=s.toString().contains("ARTERIS Architecture");
+		throw new EOFException("Unterminated VCD comment");
 	}
 
-	private void parseTimescale() throws IOException {
-		nextToken();
-		StringBuilder sb = new StringBuilder();
-		sb.append(tokenizer.sval);
-		nextToken();
-		while(!tokenizer.sval.equals("$end")){
-			sb.append(" ").append(tokenizer.sval);
-			nextToken();
-		}
-		String s = sb.toString();
-		int fac =1;
-		switch (s.charAt(s.length() - 2)){
-		case 'f': // Nano-seconds
-			fac = -15;
-			s = s.substring(0, s.length() - 2).trim();
-			break;
-		case 'p': // Nano-seconds
-			fac = -12;
-			s = s.substring(0, s.length() - 2).trim();
-			break;
-		case 'n': // Nano-seconds
-			fac = -9;
-			s = s.substring(0, s.length() - 2).trim();
-			break;
-		case 'u': // Microseconds
-			fac = -6;
-			s = s.substring(0, s.length() - 2).trim();
-			break;
-		case 'm': // Microseconds
-			fac = -3;
-			s = s.substring(0, s.length() - 2).trim();
-			break;
-		default: // Seconds
-			fac = 1;
-			s = s.substring(0, s.length() - 1);
-			break;
-		}
-    	timeScaleFactor = 1;
-    	for(int i = 1; i<= fac-IWaveformDb.databaseTimeScale; i++)
-    		timeScaleFactor *= 10;
-		timeScaleFactor = Long.parseLong(s);
+	private void parseTimescale() throws IOException, ParseException {
+		StringBuilder value = new StringBuilder();
+		while (nextToken() && !"$end".equals(tokenizer.sval)) value.append(tokenizer.sval);
+		Matcher scale = TIMESCALE.matcher(value);
+		if (!"$end".equals(tokenizer.sval) || !scale.matches())
+			throw new ParseException("Invalid or incomplete timescale: " + value, tokenizer.lineno());
+		int exponent = switch (scale.group(2)) {
+			case "fs" -> -15;
+			case "ps" -> -12;
+			case "ns" -> -9;
+			case "us" -> -6;
+			case "ms" -> -3;
+			default -> 0;
+		};
+		timeScaleFactor = Long.parseLong(scale.group(1));
+		for (int i = IWaveformDb.databaseTimeScale; i < exponent; i++)
+			timeScaleFactor = Math.multiplyExact(timeScaleFactor, 10);
 	}
 
 	private boolean parseDefinition() throws IOException, ParseException {
-		nextToken();
+		if (!nextToken()) throw new ParseException("Missing $enddefinitions", tokenizer.lineno());
 		if (tokenizer.sval.equals("$scope"))
 			parseScope();
 		else if (tokenizer.sval.equals("$var"))
@@ -169,7 +153,7 @@ class VCDFileParser {
 			match("$end");
 			return false;
 		} else do {
-			if (!nextToken()) return false;
+			if (!nextToken()) throw new EOFException("Unterminated VCD definition");
 		} while (!tokenizer.sval.equals("$end"));
 
 		return true;
@@ -178,7 +162,7 @@ class VCDFileParser {
 	private boolean parseTransition() throws IOException {
 		if (!nextToken()) return false;
 		if (tokenizer.sval.charAt(0) == '#') {	// If the line begins with a #, this is a timestamp.
-			currentTime = Long.parseLong(tokenizer.sval.substring(1)) * timeScaleFactor;
+			currentTime = Math.multiplyExact(Long.parseLong(tokenizer.sval.substring(1)), timeScaleFactor);
 		} else {
 			if(tokenizer.sval.equals("$comment")){
 				do {
@@ -232,11 +216,12 @@ class VCDFileParser {
 
 	private void match(String value) throws ParseException, IOException {
 		nextToken();
-		if (!tokenizer.sval.equals(value)) 
+		if (!value.equals(tokenizer.sval))
 			throw new ParseException("Line "+tokenizer.lineno()+": parse error, expected "+value+" got "+tokenizer.sval, tokenizer.lineno());
 	}
 
 	private boolean nextToken() throws IOException {
+		ReadCancellation.check();
 		return tokenizer.nextToken() != StreamTokenizer.TT_EOF;
 	}
 

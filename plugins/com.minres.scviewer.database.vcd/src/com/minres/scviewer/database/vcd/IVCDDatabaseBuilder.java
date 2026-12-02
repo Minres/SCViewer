@@ -49,7 +49,7 @@ public interface IVCDDatabaseBuilder {
 	 * Append transition.
 	 *
 	 * @param netId the int value
-	 * @param currentTime the current time in ps
+	 * @param currentTime the current time in database ticks (femtoseconds)
 	 * @param decodedValues the decoded values
 	 */
 	public void appendTransition(int netId, long currentTime, BitVector decodedValue);
@@ -58,7 +58,7 @@ public interface IVCDDatabaseBuilder {
 	 * Append transition.
 	 *
 	 * @param netId the int value
-	 * @param currentTime the current time in ps
+	 * @param currentTime the current time in database ticks (femtoseconds)
 	 * @param decodedValue the decoded values
 	 */
 	public void appendTransition(int netId, long currentTime, double decodedValue);

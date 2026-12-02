@@ -11,6 +11,7 @@ package com.minres.scviewer.e4.application.internal.util;
 import java.beans.PropertyChangeListener;
 import java.io.File;
 import java.util.List;
+import java.util.concurrent.CancellationException;
 import java.util.function.Consumer;
 
 import org.eclipse.core.runtime.IProgressMonitor;
@@ -20,6 +21,7 @@ import org.eclipse.core.runtime.Status;
 import org.eclipse.core.runtime.jobs.Job;
 
 import com.minres.scviewer.database.IWaveformDb;
+import com.minres.scviewer.database.ReadCancellation;
 
 /** Owns one database and its background load, including cancellation and cleanup. */
 public final class DatabaseLoadSession implements AutoCloseable {
@@ -44,8 +46,8 @@ public final class DatabaseLoadSession implements AutoCloseable {
                 IStatus result;
                 synchronized (DatabaseLoadSession.this) {
                     try {
-                        result = load(monitor);
-                    } catch (OperationCanceledException e) {
+                        result = ReadCancellation.with(() -> cancelled || monitor.isCanceled(), () -> load(monitor));
+                    } catch (OperationCanceledException | CancellationException e) {
                         result = Status.CANCEL_STATUS;
                     } catch (RuntimeException e) {
                         result = new Status(IStatus.ERROR, "com.minres.scviewer.e4.application",

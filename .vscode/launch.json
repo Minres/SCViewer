@@ -1,0 +1,46 @@
+{
+    "configurations": [
+        {
+            "type": "java",
+            "name": "scviewer.product FTR.launch",
+            "request": "launch",
+            "mainClass": "org.eclipse.equinox.launcher.Main",
+            "projectName": "",
+            "classPaths": [
+                "/home/eyck/.vscode-ts05-users/User/workspaceStorage/d6332d4aa1db090dd9691418dc4269d1/redhat.java/jdt_ws/.metadata/.plugins/org.eclipse.pde.core/.bundle_pool/plugins/org.eclipse.equinox.launcher_1.8.0.v20260804-1928.jar",
+                ""
+            ],
+            "args": [
+                "-product",
+                "com.minres.scviewer.e4.application.product",
+                "-data",
+                "/home/eyck/.vscode-ts05-users/User/workspaceStorage/d6332d4aa1db090dd9691418dc4269d1/redhat.java/jdt_ws/../runtime-scviewer.product",
+                "-configuration",
+                "file:/home/eyck/.vscode-ts05-users/User/workspaceStorage/d6332d4aa1db090dd9691418dc4269d1/redhat.java/jdt_ws/.metadata/.plugins/org.eclipse.pde.core/scviewer.product FTR/",
+                "-dev",
+                "file:/home/eyck/.vscode-ts05-users/User/workspaceStorage/d6332d4aa1db090dd9691418dc4269d1/redhat.java/jdt_ws/.metadata/.plugins/org.eclipse.pde.core/scviewer.product FTR/dev.properties",
+                "-os",
+                "linux",
+                "-ws",
+                "gtk",
+                "-arch",
+                "x86_64",
+                "-nl",
+                "en_US",
+                "-consoleLog",
+                "-clearPersistedState",
+                "my_db.ftr"
+            ],
+            "vmArgs": [
+                "-Xms40m",
+                "-Xmx2G",
+                "-Xms64m",
+                "-Dosgi.instance.area=@user.home/.scviewer",
+                "-Dosgi.instance.area.default=@user.home/.scviewer",
+                "--add-modules=ALL-SYSTEM",
+                "-Dfile.encoding=UTF-8",
+                "-Declipse.pde.launch=true"
+            ]
+        }
+    ]
+}

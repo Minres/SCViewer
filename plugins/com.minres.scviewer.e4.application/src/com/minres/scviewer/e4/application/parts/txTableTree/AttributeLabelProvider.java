@@ -86,6 +86,17 @@ public class AttributeLabelProvider extends LabelProvider implements IStyledLabe
 	 */
 	@Override
 	public StyledString getStyledText(Object element) {
+        ITx transaction = element instanceof ITx tx ? tx
+                : element instanceof TransactionTreeNode node ? node.element : null;
+        if (transaction != null && showProp != null && (field == TYPE || field == VALUE)
+                && org.eclipse.swt.widgets.Display.getCurrent() != null) {
+            attributes(transaction); // Schedule once; failures remain visible until reset/retry.
+            var snapshot = data.get(transaction);
+            if (snapshot.state() == com.minres.scviewer.database.ui.AsyncTransactionData.State.FAILED)
+                return new StyledString("Cannot load attributes", StyledString.QUALIFIER_STYLER);
+            if (snapshot.state() == com.minres.scviewer.database.ui.AsyncTransactionData.State.LOADING)
+                return new StyledString("Loading…", StyledString.QUALIFIER_STYLER);
+        }
 		if(element instanceof ITx) {
 			ITx iTx = (ITx) element;
 			switch(field){

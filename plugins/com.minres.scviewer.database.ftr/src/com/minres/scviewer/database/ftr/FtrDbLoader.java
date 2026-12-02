@@ -184,6 +184,9 @@ public class FtrDbLoader implements IWaveformDbLoader {
             FileChannel channel = fis.getChannel();
             lock = channel.lock(0, Long.MAX_VALUE, true);
             parseInput(new CborDecoder(fis), channel);
+        } catch (java.util.concurrent.CancellationException e) {
+            dispose();
+            throw e;
         } catch (Exception e) {
             dispose();
             throw new InputFormatException("Cannot parse " + file.getName(), e);
@@ -195,6 +198,7 @@ public class FtrDbLoader implements IWaveformDbLoader {
 		try {
 			FileChannel fc = fis.getChannel();
 			for (Long offset : fileOffsets) {
+				com.minres.scviewer.database.ReadCancellation.check();
 				if(offset>=0) {
 					fc.position(offset);
 					CborDecoder parser = new CborDecoder(fis);
@@ -207,6 +211,8 @@ public class FtrDbLoader implements IWaveformDbLoader {
 					decomp.close();
 				}
 			}
+		} catch (java.util.concurrent.CancellationException e) {
+			throw e;
 		} catch (Exception e) {
 			LOG.error("Error parsing file "+file.getName(), e);
             throw new InputFormatException("Cannot read FTR chunks", e);
@@ -220,6 +226,7 @@ public class FtrDbLoader implements IWaveformDbLoader {
 		if (!(size==-1)) throw new IOException("Invalid FTR structure: size==-1");
 		CborType next = cborDecoder.peekType();
 		while(next != null && !break_type.isEqualType(next)) {
+			com.minres.scviewer.database.ReadCancellation.check();
 			long blockOffset = cborDecoder.getPos();
 			long tx_size = cborDecoder.readArrayLength();
 			long txId = 0;
@@ -395,6 +402,7 @@ public class FtrDbLoader implements IWaveformDbLoader {
 			if (!(array_len==-1)) throw new IOException("Invalid FTR structure: array_len==-1");
 			CborType next = cborDecoder.peekType();
 			while(next != null && !break_type.isEqualType(next)) {
+				com.minres.scviewer.database.ReadCancellation.check();
 				long tag = cborDecoder.readTag();
 				switch((int)tag) {
 				case 6: { // info
@@ -474,6 +482,7 @@ public class FtrDbLoader implements IWaveformDbLoader {
 		long size = cborDecoder.readMapLength();
 		ArrayList<String> lst = new ArrayList<>((int)size);
 		for(long i = 0; i<size; ++i) {
+			com.minres.scviewer.database.ReadCancellation.check();
 			long idx = cborDecoder.readInt();
 			if (!(idx==strDict.size()+lst.size())) throw new IOException("Invalid FTR structure: idx==strDict.size()+lst.size()");
 			lst.add(cborDecoder.readTextString());
@@ -486,11 +495,13 @@ public class FtrDbLoader implements IWaveformDbLoader {
 		if(size<0) {
 			CborType next = cborDecoder.peekType();
 			while(next != null && !break_type.isEqualType(next)) {
+				com.minres.scviewer.database.ReadCancellation.check();
 				parseDictEntry(cborDecoder);
 				next = cborDecoder.peekType();
 			}				
 		} else 
 			for(long i = 0; i<size; ++i) {
+				com.minres.scviewer.database.ReadCancellation.check();
 				parseDictEntry(cborDecoder);
 			}
 	}
@@ -522,6 +533,7 @@ public class FtrDbLoader implements IWaveformDbLoader {
 		if (!(size==-1)) throw new IOException("Invalid FTR structure: size==-1");
 		CborType next = cborDecoder.peekType();
 		while(next != null && !break_type.isEqualType(next)) {
+			com.minres.scviewer.database.ReadCancellation.check();
 			long sz = cborDecoder.readArrayLength();
 			if (!(sz==5 || sz==3)) throw new IOException("Invalid FTR structure: sz==5 || sz==3");
 			long type_id = cborDecoder.readInt();

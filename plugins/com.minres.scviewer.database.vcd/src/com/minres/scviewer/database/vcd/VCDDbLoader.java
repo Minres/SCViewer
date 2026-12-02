@@ -36,9 +36,6 @@ import com.minres.scviewer.database.RelationType;
 public class VCDDbLoader implements IWaveformDbLoader, IVCDDatabaseBuilder {
 
 
-	/** The Constant TIME_RES. */
-	private static final Long TIME_RES = 1000L; // ps
-
 	/** The module stack. */
 	private ArrayDeque<String> moduleStack;
 
@@ -72,26 +69,28 @@ public class VCDDbLoader implements IWaveformDbLoader, IVCDDatabaseBuilder {
 		dispose();
 		this.maxTime=0;
 		boolean res = false;
-		try {
+		try (InputStream fis = new FileInputStream(file);
+				InputStream input = isGzipped(file) ? new GZIPInputStream(fis) : fis) {
 			signals = new Vector<>();
 			moduleStack= new ArrayDeque<>();
-			FileInputStream fis = new FileInputStream(file);
-			res = new VCDFileParser(false).load(isGzipped(file)?new GZIPInputStream(fis):fis, this);
-			moduleStack=null;
+			res = new VCDFileParser(false).load(input, this);
 		} catch(IOException e) { 
+			throw new InputFormatException("Cannot read " + file.getName(), e);
+		} finally {
 			moduleStack=null;
-			throw new InputFormatException(e.toString());
 		}
 		if(!res) 
 			throw new InputFormatException("Could not parse VCD file");
 		// calculate max time of this database
 		for(IWaveform waveform:signals) {
+			com.minres.scviewer.database.ReadCancellation.check();
 			IEventList events =waveform.getEvents();
 			if(!events.isEmpty())
 				maxTime= Math.max(maxTime, events.lastKey());
 		}
 		// extend signals to have a last value set at max time
 		for(IWaveform s:signals){
+			com.minres.scviewer.database.ReadCancellation.check();
 			if(s instanceof VCDSignal<?>) {
 				IEventList events = ((VCDSignal<?>)s).getEvents();
 				if(events.size()>0 && events.lastKey()<maxTime){
@@ -183,8 +182,7 @@ public class VCDDbLoader implements IWaveformDbLoader, IVCDDatabaseBuilder {
 	@Override
 	public void appendTransition(int signalId, long currentTime, BitVector value) {
 		VCDSignal<BitVector> signal = (VCDSignal<BitVector>) signals.get(signalId);
-		Long time = currentTime* TIME_RES;
-		signal.addSignalChange(time, value);
+		signal.addSignalChange(currentTime, value);
 	}
 
 	/* (non-Javadoc)
@@ -194,8 +192,7 @@ public class VCDDbLoader implements IWaveformDbLoader, IVCDDatabaseBuilder {
 	@Override
 	public void appendTransition(int signalId, long currentTime, double value) {
 		VCDSignal<DoubleVal> signal = (VCDSignal<DoubleVal>) signals.get(signalId);
-		Long time = currentTime* TIME_RES;
-		signal.addSignalChange(time, new DoubleVal(value));
+		signal.addSignalChange(currentTime, new DoubleVal(value));
 	}
 
 	/* (non-Javadoc)

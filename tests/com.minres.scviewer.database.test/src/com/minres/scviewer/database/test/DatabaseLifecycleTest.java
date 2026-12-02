@@ -63,6 +63,26 @@ public class DatabaseLifecycleTest {
         } finally { db.unbind(factory); }
     }
 
+    @Test public void cancellationDisposesLoaderWithoutCommittingPartialState() {
+        WaveformDb db = new WaveformDb();
+        Loader loader = new Loader(false) {
+            @Override public void load(File file) throws InputFormatException {
+                super.load(file);
+                throw new java.util.concurrent.CancellationException();
+            }
+        };
+        IWaveformDbLoaderFactory factory = factory(loader);
+        db.bind(factory);
+        try {
+            try { db.load(new File("cancelled.review")); fail("Expected cancellation"); }
+            catch (java.util.concurrent.CancellationException expected) { }
+            assertEquals(1, loader.disposals);
+            assertFalse(db.isLoaded());
+            assertTrue(db.getAllWaves().isEmpty());
+            assertEquals(0, loader.events.getPropertyChangeListeners().length);
+        } finally { db.unbind(factory); db.close(); }
+    }
+
     @Test
     public void successfulCloseReleasesStateAndIsIdempotent() {
         WaveformDb db = new WaveformDb();Loader loader = new Loader(false);

@@ -22,6 +22,9 @@ import com.minres.scviewer.database.tx.TxIntervalIndex;
 /** UI-owned snapshots of recording data. Painting never triggers a lazy read. */
 final class WaveformData implements AutoCloseable {
     private record Request(IWaveform waveform, long from, long to, long step) { }
+    private record RangeRequest(IWaveform waveform, long from, long to, boolean signed) { }
+    private final Map<RangeRequest, AnalogRange> ranges = new LinkedHashMap<>(16, .75f, true);
+    private final Map<RangeRequest, Job> rangeJobs = new LinkedHashMap<>();
     private record Snapshot(IEventList events, int rows, TxIntervalIndex intervals) { }
     private static final IEventList EMPTY = new EventList();
     private final Map<Request, Snapshot> values = new LinkedHashMap<>(32, .75f, true);
@@ -109,6 +112,61 @@ final class WaveformData implements AutoCloseable {
         }
         return null;
     }
+    AnalogRange range(IWaveform waveform, long from, long to, boolean signed) {
+        if (closed) return null;
+        RangeRequest request = new RangeRequest(waveform, from, to, signed);
+        AnalogRange cached = ranges.get(request);
+        if (cached != null) return cached;
+        if (rangeJobs.containsKey(request)) return null;
+        var stale = rangeJobs.entrySet().iterator();
+        while (stale.hasNext()) {
+            var entry = stale.next();
+            if (entry.getKey().waveform() == waveform && entry.getKey().signed() == signed) {
+                entry.getValue().cancel(); stale.remove();
+            }
+        }
+        Job job = new Job("Prepare analog range") {
+            @Override protected IStatus run(IProgressMonitor monitor) {
+                try {
+                    AnalogRange loaded = ReadCancellation.with(() -> closed || monitor.isCanceled(),
+                        () -> WaveformAccess.read(waveform, () -> {
+                            IEventList events = waveform.getEvents();
+                            EventEntry first = events.floorEntry(from);
+                            return AnalogRange.from(events.subMap(first == null ? from : first.timestamp, true, to), signed);
+                        }));
+                    dispatch.accept(() -> {
+                        if (closed || rangeJobs.get(request) != this) return;
+                        rangeJobs.remove(request);
+                        cacheRange(request, loaded);
+                        changed.run();
+                    });
+                    return Status.OK_STATUS;
+                } catch (java.util.concurrent.CancellationException e) {
+                    dispatch.accept(() -> { if (!closed && rangeJobs.get(request) == this) rangeJobs.remove(request); });
+                    return Status.CANCEL_STATUS;
+                } catch (RuntimeException e) {
+                    dispatch.accept(() -> {
+                        if (!closed && rangeJobs.get(request) == this) {
+                            rangeJobs.remove(request);
+                            cacheRange(request, AnalogRange.from(EMPTY, signed));
+                            changed.run();
+                        }
+                    });
+                    return new Status(IStatus.ERROR, "com.minres.scviewer.database.ui.swt", "Cannot prepare analog range", e);
+                } finally { monitor.done(); }
+            }
+        };
+        rangeJobs.put(request, job); job.setSystem(true); job.schedule();
+        return null;
+    }
+    private void cacheRange(RangeRequest request, AnalogRange range) {
+        ranges.put(request, range);
+        long count = ranges.keySet().stream().filter(key -> key.waveform() == request.waveform()).count();
+        var old = ranges.keySet().iterator();
+        while (count > 8 && old.hasNext()) {
+            if (old.next().waveform() == request.waveform()) { old.remove(); count--; }
+        }
+    }
     /** At most a few samples per pixel, preserving boundaries and dense-change markers. */
     private static IEventList sample(IEventList input, Request request) {
         EventList result = new EventList();
@@ -130,6 +188,11 @@ final class WaveformData implements AutoCloseable {
     }
     void retain(java.util.Set<IWaveform> waveforms) {
         values.keySet().removeIf(request -> !waveforms.contains(request.waveform()));
+        ranges.keySet().removeIf(request -> !waveforms.contains(request.waveform()));
+        rangeJobs.entrySet().removeIf(entry -> {
+            if (waveforms.contains(entry.getKey().waveform())) return false;
+            entry.getValue().cancel(); return true;
+        });
         var pending = jobs.entrySet().iterator();
         while (pending.hasNext()) {
             var entry = pending.next();
@@ -139,5 +202,6 @@ final class WaveformData implements AutoCloseable {
     @Override public void close() {
         closed = true;
         jobs.values().forEach(Job::cancel); jobs.clear(); values.clear();
+        rangeJobs.values().forEach(Job::cancel); rangeJobs.clear(); ranges.clear();
     }
 }

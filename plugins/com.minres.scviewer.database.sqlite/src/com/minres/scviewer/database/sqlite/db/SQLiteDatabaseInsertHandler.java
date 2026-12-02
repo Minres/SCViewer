@@ -69,12 +69,8 @@ public class SQLiteDatabaseInsertHandler<T> extends AbstractDatabaseHandler<T> {
 			InstantiationException, IllegalAccessException,
 			IntrospectionException, InvocationTargetException {
 
-		Connection connection = null;
-		PreparedStatement preparedStatement = null;
-
-		try {
-			connection = databaseConnectionFactory.createConnection();
-			preparedStatement = connection.prepareStatement(query);
+		try (Connection connection = databaseConnectionFactory.createConnection();
+				PreparedStatement preparedStatement = connection.prepareStatement(query)) {
 
 			for (T instance : list) {
 				int i = 0;
@@ -95,8 +91,6 @@ public class SQLiteDatabaseInsertHandler<T> extends AbstractDatabaseHandler<T> {
 			}
 			preparedStatement.executeBatch();
 
-		} finally {
-			databaseConnectionFactory.close(preparedStatement, connection);
 		}
 	}
 }

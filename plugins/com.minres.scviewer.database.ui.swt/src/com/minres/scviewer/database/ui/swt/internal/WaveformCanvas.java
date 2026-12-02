@@ -25,6 +25,7 @@ import org.eclipse.swt.events.PaintEvent;
 import org.eclipse.swt.events.SelectionAdapter;
 import org.eclipse.swt.events.SelectionEvent;
 import org.eclipse.swt.graphics.GC;
+import org.eclipse.swt.graphics.Font;
 import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.graphics.Rectangle;
@@ -57,6 +58,21 @@ public class WaveformCanvas extends Canvas implements IWaveformZoom{
     final com.minres.scviewer.database.ui.AsyncTransactionData transactionData;
     Runnable dataChanged = () -> redraw();
 
+    private Font signalFont;
+    private int signalFontHeight;
+    Font signalFont(GC gc) {
+        int pixels = gc.getDevice().getDPI().y * gc.getFont().getFontData()[0].getHeight() / 72;
+        int height = Math.max(1, (pixels + 1) / 2);
+        if (signalFont == null || signalFontHeight != height) {
+            if (signalFont != null) signalFont.dispose();
+            signalFont = new Font(getDisplay(), "monospace", height, SWT.NORMAL);
+            signalFontHeight = height;
+        }
+        return signalFont;
+    }
+    AnalogRange range(IWaveform waveform, boolean signed) {
+        return data.range(waveform, Math.max(0, getMinVisibleTime()), getMaxVisibleTime(), signed);
+    }
     com.minres.scviewer.database.IEventList events(IWaveform waveform) {
         return data.events(waveform, Math.max(0, getMinVisibleTime()), getMaxVisibleTime(), Math.max(1, getScale()));
     }
@@ -144,7 +160,7 @@ public class WaveformCanvas extends Canvas implements IWaveformZoom{
         transactionData = new com.minres.scviewer.database.ui.AsyncTransactionData(dispatch, tx -> {
             if (!isDisposed()) { if (arrowPainter != null) arrowPainter.updateSelection(); redraw(); }
         });
-        addDisposeListener(event -> { data.close(); transactionData.close(); });
+        addDisposeListener(event -> { data.close(); transactionData.close(); if (signalFont != null) signalFont.dispose(); });
 		this.styleProvider=styleProvider;
 		addControlListener(new ControlAdapter() { /* resize listener. */
 			@Override

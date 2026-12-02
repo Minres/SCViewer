@@ -55,7 +55,8 @@ public class VCDDbLoaderFactory implements IWaveformDbLoaderFactory {
 					name.endsWith(".vcd.gz")) )
 				return false;
 			boolean gzipped = isGzipped(inputFile);
-			try(InputStream stream = gzipped ? new GZIPInputStream(new FileInputStream(inputFile)) : new FileInputStream(inputFile)){
+			try (InputStream file = new FileInputStream(inputFile);
+					InputStream stream = gzipped ? new GZIPInputStream(file) : file) {
 				byte[] buffer = new byte[8];
 				if (stream.read(buffer, 0, buffer.length) == buffer.length) {
 					return buffer[0]=='$';

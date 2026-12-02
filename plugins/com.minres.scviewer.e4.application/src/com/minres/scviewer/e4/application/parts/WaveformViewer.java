@@ -522,9 +522,28 @@ public class WaveformViewer implements IPreferenceChangeListener, DisposeListene
 						final TableColumn valueCol = new TableColumn(table, SWT.LEFT);
 						valueCol.setText("Value");
 
+                        org.eclipse.swt.widgets.Button retry = new org.eclipse.swt.widgets.Button(parent, SWT.PUSH);
+                        retry.setText("Retry loading details");
+                        retry.setVisible(false);
+                        GridData retryLayout = new GridData(SWT.LEFT, SWT.CENTER, false, false);
+                        retryLayout.exclude = true;
+                        retry.setLayoutData(retryLayout);
+                        retry.addListener(SWT.Selection, event -> {
+                            transactionSnapshots.retry(tx);
+                            if (hoverUpdate != null) hoverUpdate.accept(tx);
+                        });
 						refreshHoverWhenReady(parent, tx, () -> {
 							table.removeAll();
-							for (ITxAttribute iTxAttribute : transactionSnapshot(tx).attributes()) {
+                            var snapshot = transactionSnapshot(tx);
+                            boolean failed = snapshot.state() == com.minres.scviewer.database.ui.AsyncTransactionData.State.FAILED;
+                            retry.setVisible(failed);
+                            retryLayout.exclude = !failed;
+                            if (snapshot.state() != com.minres.scviewer.database.ui.AsyncTransactionData.State.READY) {
+                                TableItem status = new TableItem(table, SWT.NONE);
+                                status.setText(0, failed ? "Cannot load details" : "Loading details…");
+                                if (failed) status.setText(1, String.valueOf(snapshot.failure().getMessage()));
+                            }
+							for (ITxAttribute iTxAttribute : snapshot.attributes()) {
 								String value = iTxAttribute.getValue().toString();
 								if((DataType.UNSIGNED == iTxAttribute.getDataType() || DataType.INTEGER==iTxAttribute.getDataType()) && !"0".equals(value)) {
 									try {

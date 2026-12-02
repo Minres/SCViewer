@@ -12,6 +12,7 @@ import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.io.File;
 import java.util.ArrayList;
+import java.util.concurrent.CancellationException;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -29,6 +30,7 @@ import com.minres.scviewer.database.IWaveformDb;
 import com.minres.scviewer.database.IWaveformDbLoader;
 import com.minres.scviewer.database.IWaveformDbLoaderFactory;
 import com.minres.scviewer.database.RelationType;
+import com.minres.scviewer.database.ReadCancellation;
 import com.minres.scviewer.database.WaveformAccess;
 
 /**
@@ -138,6 +140,7 @@ public class WaveformDb extends HierNode implements IWaveformDb, PropertyChangeL
     private boolean loadLocked(File inp, List<PropertyChangeEvent> notifications) {
         if (activeLoader.isEmpty()) readScope = new WaveformAccess.Scope();
         for (IWaveformDbLoaderFactory factory : getLoaders()) {
+            ReadCancellation.check();
             if (!factory.canLoad(inp)) continue;
             IWaveformDbLoader loader = factory.getLoader();
             List<PropertyChangeEvent> pending = Collections.synchronizedList(new ArrayList<>());
@@ -147,12 +150,14 @@ public class WaveformDb extends HierNode implements IWaveformDb, PropertyChangeL
             loader.addPropertyChangeListener(collector);
             try {
                 loader.load(inp);
+                ReadCancellation.check();
                 endTime = loader.getMaxTime();
                 types = new ArrayList<>(loader.getAllRelationTypes());
             } catch (Exception e) {
-                LOG.error("Error loading file " + inp.getName(), e);
+                if (!(e instanceof CancellationException)) LOG.error("Error loading file " + inp.getName(), e);
                 try { loader.dispose(); }
                 catch (RuntimeException cleanup) { LOG.warn("Cannot dispose failed loader", cleanup); }
+                if (e instanceof CancellationException cancelled) throw cancelled;
                 continue;
             } finally {
                 loader.removePropertyChangeListener(collector);
