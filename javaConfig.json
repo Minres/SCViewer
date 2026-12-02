@@ -1,0 +1,25 @@
+{
+  "projects": [
+    "./",
+    "./plugins/com.minres.scviewer.database",
+    "./plugins/com.minres.scviewer.database.fst",
+    "./plugins/com.minres.scviewer.database.ftr",
+    "./plugins/com.minres.scviewer.database.sqlite",
+    "./plugins/com.minres.scviewer.database.text",
+    "./plugins/com.minres.scviewer.database.ui.swt",
+    "./plugins/com.minres.scviewer.database.vcd",
+    "./plugins/com.minres.scviewer.e4.application",
+    "./plugins/com.minres.scviewer.e4.application.help",
+    "./plugins/com.minres.scviewer.ui",
+    "./tests/com.minres.scviewer.database.test",
+    "./tests/com.minres.scviewer.e4.application.test",
+    "./features/com.minres.scviewer.database.feature",
+    "./features/com.minres.scviewer.e4.feature",
+    "./features/com.minres.scviewer.e4.help.feature",
+    "./features/com.minres.scviewer.e4.platform.feature",
+    "./features/com.minres.scviewer.feature",
+    "./features/com.minres.scviewer.ui.feature",
+    "./products/com.minres.scviewer.e4.product"
+  ],
+  "targetPlatform": "./releng/com.minres.scviewer.target/com.minres.scviewer.target.target"
+}

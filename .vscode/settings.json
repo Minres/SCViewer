@@ -2,7 +2,26 @@
     "java.jdt.ls.vmargs": "-XX:+UseParallelGC -XX:GCTimeRatio=4 -XX:AdaptiveSizePolicyWeight=90 -Dsun.zip.disableMemoryMapping=true -Xmx16G -Xms100m -Xlog:disable",
     "java.autobuild.enabled": false,
     "java.configuration.updateBuildConfiguration": "interactive",
+    "java.project.explorer.showNonJavaResources": false,
     "files.watcherExclude": {
         "**/target/**": true
-    }
+    },
+    "java.cleanup.actions": [
+        "renameFileToType"
+    ],
+    "java.configuration.runtimes": [
+        {
+            "name": "JavaSE-17",
+            "path": "/home/eyck/.sdkman/candidates/java/17.0.17-tem"
+        },
+        {
+            "name": "JavaSE-21",
+            "path": "/home/eyck/.sdkman/candidates/java/21"
+        },
+        {
+            "name": "JavaSE-25",
+            "path": "/home/eyck/.sdkman/candidates/java/25.0.5.1+2-tem",
+            "default": true
+        }
+    ]
 }
