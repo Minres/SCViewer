@@ -4,7 +4,7 @@ Bundle-Name: FST signal database
 Bundle-SymbolicName: com.minres.scviewer.database.fst
 Bundle-Version: 1.0.0.qualifier
 Bundle-Vendor: MINRES Technologies GmbH
-Bundle-RequiredExecutionEnvironment: JavaSE-21
+Bundle-RequiredExecutionEnvironment: JavaSE-25
 Require-Bundle: com.minres.scviewer.database;bundle-version="1.0.0",
  com.google.guava;bundle-version="15.0.0"
 Service-Component: OSGI-INF/component.xml
