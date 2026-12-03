@@ -497,7 +497,10 @@ public class WaveformViewer implements IPreferenceChangeListener, DisposeListene
 						final Label label = new Label(parent, SWT.SHADOW_IN);
 						label.setForeground(parent.getForeground());
 						label.setBackground(parent.getBackground());
-						label.setText(tx.toString());
+						String generator_name = tx.getGenerator().getName();
+						String begin_time = waveformPane.getWaveformZoom().timeToString(tx.getBeginTime());
+						String end_time = waveformPane.getWaveformZoom().timeToString(tx.getEndTime());
+						label.setText(generator_name + " - [" + begin_time + " - " + end_time + "]");
 						label.setFont(font);
 						GridData labelGridData = new GridData();
 						labelGridData.horizontalAlignment = GridData.FILL;
