@@ -41,9 +41,9 @@ public class ChangeValueDisplay {
 			ISelection sel = wfv.getSelection();
 			if(!sel.isEmpty() && sel instanceof IStructuredSelection) {
 				for(Object elem:(IStructuredSelection)sel) {
-					if(elem instanceof TrackEntry) {
+					if(elem instanceof TrackEntry track) {
 						TrackEntry.ValueDisplay val= TrackEntry.ValueDisplay.valueOf(param);
-						((TrackEntry)elem).valueDisplay=val;
+						if (track.supportsValueDisplay(val)) track.valueDisplay=val;
 					}
 				}
 				wfv.update();

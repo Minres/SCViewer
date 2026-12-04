@@ -73,6 +73,24 @@ bits from another combined vector. Removing a track from the view does not
 invalidate its data. Missing recordings or source bits cause the affected bus
 to be skipped and reported when loading settings; other tracks are restored.
 
+[#_real_signal_display]
+=== Real-valued signals
+
+Select a real-valued signal and open *View* in the name-pane context menu, or
+right-click its value to choose its display options. *Render values* shows
+labeled values, *Render analog step-wise* holds each sample until the next
+change, and *Render analog continuous* joins samples with straight lines.
+Existing tracks retain their step-wise analog appearance until another mode is
+selected.
+
+*Show as number* uses the ordinary numeric representation. *Show as time
+(seconds)* interprets each recorded real value as seconds and chooses a suitable
+unit from seconds through femtoseconds: `1.5` becomes `1.5s`, and `0.0000015`
+becomes `1.5us`. This applies to the value column, hover, and value labels;
+the analog plot continues to use the original sample values. The recording's
+timestamp scale and the ruler's selected unit do not change this interpretation.
+Display modes are stored per track in settings files and saved sessions.
+
 [#_keybindings]
 === Key Shortcuts
 

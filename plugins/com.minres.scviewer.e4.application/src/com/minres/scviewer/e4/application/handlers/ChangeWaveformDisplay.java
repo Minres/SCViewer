@@ -41,9 +41,9 @@ public class ChangeWaveformDisplay {
 			ISelection sel = wfv.getSelection();
 			if(!sel.isEmpty() && sel instanceof IStructuredSelection) {
 				for(Object elem:(IStructuredSelection)sel) {
-					if(elem instanceof TrackEntry) {
+					if(elem instanceof TrackEntry track) {
 						TrackEntry.WaveDisplay val= TrackEntry.WaveDisplay.valueOf(param);
-						((TrackEntry)elem).waveDisplay=val;
+						if (track.supportsWaveDisplay(val)) track.waveDisplay=val;
 					}
 				}
 				wfv.update();

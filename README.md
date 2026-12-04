@@ -116,6 +116,16 @@ Legend:
 | Key End    |            | ZoomBar  | scroll to end                            |
 
 
+Real-valued signal display
+=========================
+
+Use the signal's **View** context menu to choose **Render values**,
+**Render analog step-wise**, or **Render analog continuous**. Real signals also
+offer **Show as number** and **Show as time (seconds)**. Time display interprets
+the stored value as seconds and selects a suitable unit, for example `1.5s` or
+`1.5us`. It affects the value column, hover, and value labels. These choices are
+saved per track; existing real tracks keep their step-wise analog appearance.
+
 Signal aliases
 ==============
 

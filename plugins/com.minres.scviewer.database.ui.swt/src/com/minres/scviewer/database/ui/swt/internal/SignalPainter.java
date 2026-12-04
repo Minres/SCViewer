@@ -25,6 +25,7 @@ import com.minres.scviewer.database.IEvent;
 import com.minres.scviewer.database.IEventList;
 import com.minres.scviewer.database.IWaveform;
 import com.minres.scviewer.database.ui.TrackEntry;
+import com.minres.scviewer.database.ui.SignalValueFormatter;
 import com.minres.scviewer.database.ui.WaveformColors;
 
 public class SignalPainter extends TrackPainter {
@@ -159,13 +160,14 @@ public class SignalPainter extends TrackPainter {
 			if(bv.getWidth()==1)
 				return new SingleBitStencil();				
 			if(trackEntry.waveDisplay==TrackEntry.WaveDisplay.DEFAULT)
-				return new MultiBitStencil(gc);
+				return new ValueStencil(gc);
 			else
 				return analogStencil(false,
 						trackEntry.waveDisplay==TrackEntry.WaveDisplay.CONTINOUS,
 						trackEntry.valueDisplay==TrackEntry.ValueDisplay.SIGNED);
 		} else if (val instanceof DoubleVal)
-			return analogStencil(true, trackEntry.waveDisplay==TrackEntry.WaveDisplay.CONTINOUS, false);
+			return trackEntry.waveDisplay == TrackEntry.WaveDisplay.VALUES ? new ValueStencil(gc)
+					: analogStencil(true, trackEntry.waveDisplay==TrackEntry.WaveDisplay.CONTINOUS, false);
 		else
 			return null;
 	}
@@ -182,26 +184,30 @@ public class SignalPainter extends TrackPainter {
 		public void dispose();
 	}
 
-	private class MultiBitStencil implements SignalStencil {
+	private class ValueStencil implements SignalStencil {
 
 		private final Font font;
 
-		public MultiBitStencil(GC gc) {
+		public ValueStencil(GC gc) {
 			font = waveCanvas.signalFont(gc);
 		}
 		public void dispose() { }
 
 		public void draw(Projection proj, Rectangle area, IEvent left, IEvent right, int xBegin, int xEnd, boolean multiple) {
 			Color colorBorder = waveCanvas.styleProvider.getColor(WaveformColors.SIGNAL_CHANGE);
-			BitVector last = (BitVector) left;
-            boolean unknown = false, highImpedance = false;
-            for (int bit = 0; bit < last.getWidth(); bit++) {
-                BitValue value = last.getValue(bit);
-                if (value == BitValue.X) { unknown = true; break; }
-                highImpedance |= value == BitValue.Z;
+			IEvent last = left;
+            if (last instanceof DoubleVal real)
+                colorBorder = waveCanvas.styleProvider.getColor(Double.isFinite(real.value) ? WaveformColors.SIGNAL_REAL : WaveformColors.SIGNAL_NAN);
+            if (last instanceof BitVector vector) {
+                boolean unknown = false, highImpedance = false;
+                for (int bit = 0; bit < vector.getWidth(); bit++) {
+                    BitValue value = vector.getValue(bit);
+                    if (value == BitValue.X) { unknown = true; break; }
+                    highImpedance |= value == BitValue.Z;
+                }
+                if (unknown) colorBorder = waveCanvas.styleProvider.getColor(WaveformColors.SIGNALX);
+                else if (highImpedance) colorBorder = waveCanvas.styleProvider.getColor(WaveformColors.SIGNALZ);
             }
-            if (unknown) colorBorder = waveCanvas.styleProvider.getColor(WaveformColors.SIGNALX);
-            else if (highImpedance) colorBorder = waveCanvas.styleProvider.getColor(WaveformColors.SIGNALZ);
 			int width = xEnd - xBegin;
 			switch(width) {
 			default: {
@@ -216,20 +222,9 @@ public class SignalPainter extends TrackPainter {
 				proj.setForeground(colorBorder);
 				proj.drawPolygon(points);
 				proj.setForeground(waveCanvas.styleProvider.getColor(WaveformColors.SIGNAL_TEXT));
-				String label = null;
-				switch(trackEntry.valueDisplay) {
-				case SIGNED:
-					label=last.toSignedValue().toString();
-					break;
-				case UNSIGNED:
-					label=last.toUnsignedValue().toString();
-					break;
-				case BINARY:
-					label=last.toString();
-					break;
-				default:
-					label=/*"h'"+*/last.toHexString();
-				}
+				String label = SignalValueFormatter.format(new IEvent[]{last}, trackEntry.valueDisplay);
+                if (last instanceof BitVector && label.startsWith("h'")) label = label.substring(2);
+
 				if (xBegin < area.x) {
 					xBegin = area.x;
 					width = xEnd - xBegin;

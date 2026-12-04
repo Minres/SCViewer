@@ -9,6 +9,7 @@
 package com.minres.scviewer.database.ui;
 
 import java.math.BigInteger;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Locale;
 import java.util.stream.Collectors;
@@ -19,6 +20,7 @@ import com.minres.scviewer.database.IEvent;
 
 /** Shared formatting for the value column and pointer-value hover. */
 public final class SignalValueFormatter {
+    private static final String[] TIME_UNITS = {"s", "ms", "us", "ns", "ps", "fs"};
     private SignalValueFormatter() { }
 
     public static String format(IEvent[] values, TrackEntry.ValueDisplay display) {
@@ -33,8 +35,22 @@ public final class SignalValueFormatter {
             };
         }
         if (values[0] instanceof DoubleVal real)
-            return real.value > 0.001 ? String.format("%1$,.3f", real.value) : Double.toString(real.value);
+            return display == TrackEntry.ValueDisplay.TIME ? formatTime(real.value)
+                    : real.value > 0.001 ? String.format("%1$,.3f", real.value) : Double.toString(real.value);
         return "---";
+    }
+
+    /** Real signal time values are recorded in seconds, independently of the recording's timestamp scale. */
+    private static String formatTime(double seconds) {
+        if (!Double.isFinite(seconds)) return Double.toString(seconds);
+        if (seconds == 0) return "0s";
+        BigDecimal value = BigDecimal.valueOf(seconds);
+        int unit = 0;
+        while (value.abs().compareTo(BigDecimal.ONE) < 0 && unit < TIME_UNITS.length - 1) {
+            value = value.movePointRight(3);
+            unit++;
+        }
+        return value.stripTrailingZeros().toPlainString() + TIME_UNITS[unit];
     }
 
     public record HoverValue(String format, String value) { }
@@ -44,8 +60,12 @@ public final class SignalValueFormatter {
     }
 
     public static List<HoverValue> hoverValues(IEvent[] values) {
+        return hoverValues(values, TrackEntry.ValueDisplay.DEFAULT);
+    }
+
+    public static List<HoverValue> hoverValues(IEvent[] values, TrackEntry.ValueDisplay display) {
         if (values == null || values.length == 0 || !(values[0] instanceof BitVector vector))
-            return List.of(new HoverValue("Value", format(values, TrackEntry.ValueDisplay.DEFAULT)));
+            return List.of(new HoverValue("Value", format(values, display)));
         String bits = vector.toString();
         boolean known = bits.chars().allMatch(bit -> bit == '0' || bit == '1');
         String signed = "N/A (X/Z)", unsigned = signed;

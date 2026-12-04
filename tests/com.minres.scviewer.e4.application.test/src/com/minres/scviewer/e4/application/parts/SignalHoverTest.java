@@ -71,7 +71,7 @@ public class SignalHoverTest {
         try {
             assertTrue(viewer.createSignalHover(popup, track, new Point(x, 0)));
             var control = popup.getChildren()[0];
-            if (track.waveform.getWidth() > 1) assertTrue("Bit-vector hover must be tabular", control instanceof Table);
+            if (track.waveform.isBitVector() && track.waveform.getWidth() > 1) assertTrue("Bit-vector hover must be tabular", control instanceof Table);
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
             String loadingText = control instanceof Table ? "Value: …" : "Loading value…";
             while (hoverText(control).equals(loadingText)) {
@@ -175,6 +175,16 @@ public class SignalHoverTest {
         mixed.events.put(150, BitVector.fromString(8, "zzzzzzzz"));
         assertEquals("signed: N/A (X/Z)\nunsigned: N/A (X/Z)\nhex: 0xZZ\noct: 0oZZZ",
                 hover(new TrackEntry(mixed, null), 5));
+    }
+
+    @Test public void realTimeHoverUsesSecondsEvenWhenTheRecordingUsesAnotherTimeScale() throws Exception {
+        var real = new BitVectorExpansionTest.Signal("latency", 64) {
+            @Override public boolean isBitVector() { return false; }
+        };
+        real.events.put(100, new DoubleVal(1.5e-6));
+        var track = new TrackEntry(real, null);
+        track.valueDisplay = TrackEntry.ValueDisplay.TIME;
+        assertEquals("Value: 1.5us", hover(track, 0));
     }
 
     @Test public void realValuesUseTheSameFormattingAsTheValueColumnAndEmptyTracksHaveNoHover() throws Exception {

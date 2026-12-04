@@ -210,13 +210,13 @@ public class WaveformViewer implements IPreferenceChangeListener, DisposeListene
     }
     boolean createSignalHover(Composite parent, TrackEntry track, Point point) {
         if (disposed || track.waveform == null || track.waveform.getType() != WaveformType.SIGNAL
-                || track.waveform.getWidth() == 1) return false;
+                || (track.waveform.isBitVector() && track.waveform.getWidth() == 1)) return false;
         var zoom = waveformPane.getWaveformZoom();
         long time = zoom.getMinVisibleTime() + (long) point.x * zoom.getScale();
         Font font = SWTResourceManager.getFont("Terminal", 10, SWT.NORMAL);
         Table table;
         Label label;
-        if (track.waveform.getWidth() > 1) {
+        if (track.waveform.isBitVector() && track.waveform.getWidth() > 1) {
             table = new Table(parent, SWT.NONE);
             label = null;
             table.setFont(font);
@@ -256,11 +256,12 @@ public class WaveformViewer implements IPreferenceChangeListener, DisposeListene
             request.close();
             if (signalHoverJob == request) signalHoverJob = null;
         });
+        TrackEntry.ValueDisplay valueDisplay = track.valueDisplay;
         request.schedule("Load waveform hover value", monitor -> {
             try {
                 return com.minres.scviewer.database.WaveformAccess.read(track.waveform, () -> {
                     var entry = track.waveform.getEvents().floorEntry(time);
-                    return SignalValueFormatter.hoverValues(entry == null ? null : entry.events);
+                    return SignalValueFormatter.hoverValues(entry == null ? null : entry.events, valueDisplay);
                 });
             } catch (java.util.concurrent.CancellationException e) { throw e; }
             catch (RuntimeException e) {

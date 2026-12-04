@@ -30,6 +30,24 @@ import com.minres.scviewer.database.ui.IWaveformView;
 import com.minres.scviewer.database.ui.TrackEntry.ValueDisplay;
 
 public class ViewerSettingsTest {
+    @Test public void realTimeAndRenderingModesRoundTripAndLegacyDefaultsRemainValid() throws Exception {
+        for (var mode : new com.minres.scviewer.database.ui.TrackEntry.WaveDisplay[]{
+                com.minres.scviewer.database.ui.TrackEntry.WaveDisplay.VALUES,
+                com.minres.scviewer.database.ui.TrackEntry.WaveDisplay.STEP_WISE,
+                com.minres.scviewer.database.ui.TrackEntry.WaveDisplay.CONTINOUS}) {
+            var settings = new ViewerSettings(List.of(new ViewerSettings.Track("top.real", WaveformType.SIGNAL,
+                    ValueDisplay.TIME, mode, false)), List.of(), null, null, null, null, null, List.of());
+            assertEquals(settings, ViewerSettings.parse(settings.toMap()));
+            Path file = Files.createTempFile("real-display", ".scview");
+            try { settings.write(file); assertEquals(settings, ViewerSettings.read(file)); }
+            finally { Files.deleteIfExists(file); }
+        }
+        var legacy = ViewerSettings.parse(Map.of("SHOWN_WAVEFORMS", "1", "SHOWN_WAVEFORM0", "top.real",
+                "SHOWN_WAVEFORM0.WAVEFORM_TYPE", "SIGNAL"));
+        assertEquals(ValueDisplay.DEFAULT, legacy.tracks().get(0).valueDisplay());
+        assertEquals(com.minres.scviewer.database.ui.TrackEntry.WaveDisplay.DEFAULT, legacy.tracks().get(0).waveDisplay());
+    }
+
     private Map<String, String> state() {
         return new HashMap<>(Map.of("SHOWN_WAVEFORMS", "1", "SHOWN_WAVEFORM0", "top.stream",
                 "SHOWN_WAVEFORM0.WAVEFORM_TYPE", "STREAM", "SHOWN_WAVEFORM0.VALUE_DISPLAY", "BINARY",

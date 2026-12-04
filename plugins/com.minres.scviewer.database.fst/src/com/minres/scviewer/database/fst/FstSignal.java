@@ -62,7 +62,7 @@ public class FstSignal<T extends IEvent> extends HierNode implements IWaveform {
 		this.direction = 0;
 		this.width=o.width;
 		this.values=o.values;
-		this.type = 0;
+		this.type = o.type;
 	}
 
 	@Override
@@ -77,7 +77,7 @@ public class FstSignal<T extends IEvent> extends HierNode implements IWaveform {
 
 	@Override
 	public IEventList getEvents() {
-		if(type==3)
+		if(isRealType(type))
 	        return values.get(() -> {
 	            EventList loaded = new EventList();
 	            loader.getRealEvents(id, width, loaded);
@@ -123,6 +123,15 @@ public class FstSignal<T extends IEvent> extends HierNode implements IWaveform {
 	@Override
 	public int getWidth() {
 		return width;
+	}
+
+	static boolean isRealType(int type) {
+		return type == 3 || type == 4 || type == 20 || type == 29; // real, real parameter, realtime, shortreal
+	}
+
+	@Override
+	public boolean isBitVector() {
+		return !isRealType(type) && width > 0;
 	}
 
 	@Override

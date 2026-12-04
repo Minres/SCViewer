@@ -58,6 +58,10 @@ public class Messages extends NLS {
 	public static String WaveformPopupMenuContribution_5;
 	public static String WaveformPopupMenuContribution_6;
 	public static String WaveformPopupMenuContribution_7;
+	public static String WaveformPopupMenuContribution_default;
+	public static String WaveformPopupMenuContribution_number;
+	public static String WaveformPopupMenuContribution_time;
+	public static String WaveformPopupMenuContribution_values;
 	public static String WaveformPreferencesPage_description;
 	public static String WaveformPreferencesPage_1;
 	public static String WaveformViewer_14;

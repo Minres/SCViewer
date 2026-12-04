@@ -30,9 +30,6 @@ import org.eclipse.jface.viewers.ISelection;
 import org.eclipse.jface.viewers.IStructuredSelection;
 import org.eclipse.osgi.util.NLS;
 
-import com.minres.scviewer.database.BitVector;
-import com.minres.scviewer.database.DoubleVal;
-import com.minres.scviewer.database.WaveformType;
 import com.minres.scviewer.database.ui.TrackEntry;
 import com.minres.scviewer.e4.application.Messages;
 import com.minres.scviewer.e4.application.parts.WaveformViewer;
@@ -44,26 +41,11 @@ public class WaveformPopupMenuContribution {
 		
 	final TrackEntry nullEntry = new TrackEntry();
 	
-	private boolean selHasBitVector(ISelection sel, boolean checkForDouble) {
-		if(!sel.isEmpty() && sel instanceof IStructuredSelection) {
-			for(Object elem:(IStructuredSelection)sel) {
-				if(elem instanceof TrackEntry) {
-					TrackEntry e = (TrackEntry) elem;
-					if(e.waveform.getType() == WaveformType.SIGNAL) {
-						Object o = e.waveform.getEvents().firstEntry().events[0];
-						if(checkForDouble && o instanceof DoubleVal) 
-							return true;
-						else if(o instanceof BitVector && ((BitVector)o).getWidth()>1)
-							return true;
-						else
-							return false;
-					}
-				}
-			}
-		}
-		return false;
+	private List<TrackEntry> selectedTracks(ISelection selection) {
+		return selection instanceof IStructuredSelection structured ? java.util.Arrays.stream(structured.toArray())
+				.filter(TrackEntry.class::isInstance).map(TrackEntry.class::cast).toList() : List.of();
 	}
-	
+
 	private TrackEntry getSingleTrackEntry(ISelection sel) {
 		TrackEntry entry=null;
 		if(!sel.isEmpty() && sel instanceof IStructuredSelection) {
@@ -80,31 +62,41 @@ public class WaveformPopupMenuContribution {
 	
 	@Evaluate
 	public boolean evaluate() {
-		Object obj = activePart.getObject();
+		Object obj = activePart == null ? null : activePart.getObject();
 		if(obj instanceof WaveformViewer){
 			WaveformViewer wfv = (WaveformViewer)obj;
-			return selHasBitVector(wfv.getSelection(), true);
+			return selectedTracks(wfv.getSelection()).stream().anyMatch(track -> track.isBitVector() || track.isRealSignal());
 		}
 		return false;
 	}
 
 	@AboutToShow
 	public void aboutToShow(List<MMenuElement> items, MApplication application, EModelService modelService) {
-		Object obj = activePart.getObject();
+		Object obj = activePart == null ? null : activePart.getObject();
 		if(obj instanceof WaveformViewer){
 			WaveformViewer wfv = (WaveformViewer)obj;
 			ISelection sel = wfv.getSelection();
 			TrackEntry elem = getSingleTrackEntry(sel);
-			if(selHasBitVector(sel, false)) {
-				addValueMenuItem(items, application, modelService, Messages.WaveformPopupMenuContribution_0, TrackEntry.ValueDisplay.BINARY, elem);
-				addValueMenuItem(items, application, modelService, Messages.WaveformPopupMenuContribution_1, TrackEntry.ValueDisplay.DEFAULT, elem);
-				addValueMenuItem(items, application, modelService, Messages.WaveformPopupMenuContribution_2, TrackEntry.ValueDisplay.UNSIGNED, elem);
-				addValueMenuItem(items, application, modelService, Messages.WaveformPopupMenuContribution_3, TrackEntry.ValueDisplay.SIGNED, elem);
+			List<TrackEntry> tracks = selectedTracks(sel);
+			boolean bits = tracks.stream().anyMatch(TrackEntry::isBitVector);
+			boolean real = tracks.stream().anyMatch(TrackEntry::isRealSignal);
+			if (bits || real) {
+				if (bits) addValueMenuItem(items, application, modelService, Messages.WaveformPopupMenuContribution_0, TrackEntry.ValueDisplay.BINARY, elem);
+				String label = bits ? real ? Messages.WaveformPopupMenuContribution_default : Messages.WaveformPopupMenuContribution_1
+						: Messages.WaveformPopupMenuContribution_number;
+				addValueMenuItem(items, application, modelService, label, TrackEntry.ValueDisplay.DEFAULT, elem);
+				if (bits) {
+					addValueMenuItem(items, application, modelService, Messages.WaveformPopupMenuContribution_2, TrackEntry.ValueDisplay.UNSIGNED, elem);
+					addValueMenuItem(items, application, modelService, Messages.WaveformPopupMenuContribution_3, TrackEntry.ValueDisplay.SIGNED, elem);
+				}
+				if (real) addValueMenuItem(items, application, modelService, Messages.WaveformPopupMenuContribution_time, TrackEntry.ValueDisplay.TIME, elem);
 				items.add(MMenuFactory.INSTANCE.createMenuSeparator());
-				addWaveMenuItem(items, application, modelService, Messages.WaveformPopupMenuContribution_4, TrackEntry.WaveDisplay.DEFAULT, elem);
+				if (bits) addWaveMenuItem(items, application, modelService, Messages.WaveformPopupMenuContribution_4, TrackEntry.WaveDisplay.DEFAULT, elem);
+				if (real) addWaveMenuItem(items, application, modelService, Messages.WaveformPopupMenuContribution_values, TrackEntry.WaveDisplay.VALUES, elem);
 				addWaveMenuItem(items, application, modelService, Messages.WaveformPopupMenuContribution_5, TrackEntry.WaveDisplay.STEP_WISE, elem);
 				addWaveMenuItem(items, application, modelService, Messages.WaveformPopupMenuContribution_6, TrackEntry.WaveDisplay.CONTINOUS, elem);
-			}						
+			}
+
 		}
 	}
 
@@ -129,7 +121,8 @@ public class WaveformPopupMenuContribution {
 			String label, TrackEntry.WaveDisplay value, TrackEntry elem) {
 		MHandledMenuItem item = MMenuFactory.INSTANCE.createHandledMenuItem();
 		item.setType(ItemType.RADIO);
-		item.setSelected(elem != null && elem.waveDisplay==value);
+		item.setSelected(elem != null && (elem.waveDisplay == value || (elem.isRealSignal()
+				&& elem.waveDisplay == TrackEntry.WaveDisplay.DEFAULT && value == TrackEntry.WaveDisplay.STEP_WISE)));
 		item.setLabel(NLS.bind(Messages.WaveformPopupMenuContribution_12, label));
 		item.setContributorURI("platform:/plugin/com.minres.scviewer.e4.application"); //$NON-NLS-1$
 		List<MCommand> cmds = modelService.findElements(application, "com.minres.scviewer.e4.application.command.changewavedisplay", MCommand.class, null); //$NON-NLS-1$

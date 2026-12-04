@@ -131,8 +131,8 @@ public class FstDbLoader implements IWaveformDbLoader, IFstDatabaseBuilder {
 	@Override
 	public void newNet(String name, int type, int handle, int width, int direction, boolean alias) {
 		String netName = moduleStack.isEmpty()? name: moduleStack.peek()+"."+name;
-		IWaveform signal = type==3?
-				new FstSignal<DoubleVal>(this, handle, netName, type, width, direction):
+		IWaveform signal = FstSignal.isRealType(type)?
+				new FstSignal<DoubleVal>(this, handle, netName, type, direction, width):
 					new FstSignal<BitVector>(this, handle, netName, type, direction, width);
 		signals.add(signal);
 		pcs.firePropertyChange(IWaveformDbLoader.SIGNAL_ADDED, null, Iterables.getLast(signals));

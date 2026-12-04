@@ -22,12 +22,12 @@ public class TrackEntry {
 	}
 
 	public enum ValueDisplay {
-		DEFAULT, BINARY, SIGNED, UNSIGNED
+		DEFAULT, BINARY, SIGNED, UNSIGNED, TIME
 
 	}
 
 	public enum WaveDisplay {
-		DEFAULT, STEP_WISE, CONTINOUS
+		DEFAULT, STEP_WISE, CONTINOUS, VALUES
 	}
 
 	IWaveformStyleProvider styleProvider = null;
@@ -102,6 +102,19 @@ public class TrackEntry {
 
 	public boolean isBitVector() {
 		return bitVector;
+	}
+
+	public boolean isRealSignal() {
+		return waveform != null && waveform.getType() == WaveformType.SIGNAL && !waveform.isBitVector();
+	}
+
+	public boolean supportsValueDisplay(ValueDisplay display) {
+		return isRealSignal() ? display == ValueDisplay.DEFAULT || display == ValueDisplay.TIME
+				: isBitVector() && display != ValueDisplay.TIME;
+	}
+
+	public boolean supportsWaveDisplay(WaveDisplay display) {
+		return isRealSignal() ? display != WaveDisplay.DEFAULT : isBitVector() && display != WaveDisplay.VALUES;
 	}
 
     private static boolean isBitVector(IWaveform waveform) {

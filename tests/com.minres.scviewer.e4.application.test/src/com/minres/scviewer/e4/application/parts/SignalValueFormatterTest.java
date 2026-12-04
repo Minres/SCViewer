@@ -18,10 +18,39 @@ import org.junit.Test;
 
 import com.minres.scviewer.database.BitVector;
 import com.minres.scviewer.database.IEvent;
+import com.minres.scviewer.database.DoubleVal;
 import com.minres.scviewer.database.ui.SignalValueFormatter;
 import com.minres.scviewer.database.ui.TrackEntry.ValueDisplay;
 
 public class SignalValueFormatterTest {
+    @Test public void realTimeValuesAreSecondsAndUseAnAppropriateUnit() {
+        for (var entry : Map.ofEntries(Map.entry(0.0, "0s"), Map.entry(-0.0, "0s"),
+                Map.entry(1.5, "1.5s"), Map.entry(0.0015, "1.5ms"), Map.entry(1.5e-6, "1.5us"),
+                Map.entry(1.5e-9, "1.5ns"), Map.entry(1.5e-12, "1.5ps"), Map.entry(1.5e-15, "1.5fs"),
+                Map.entry(2.5e-16, "0.25fs"), Map.entry(-1.5e-6, "-1.5us"), Map.entry(Double.NaN, "NaN"),
+                Map.entry(Double.POSITIVE_INFINITY, "Infinity"), Map.entry(Double.NEGATIVE_INFINITY, "-Infinity")).entrySet()) {
+            IEvent[] events = {new DoubleVal(entry.getKey())};
+            assertEquals(entry.getValue(), SignalValueFormatter.format(events, ValueDisplay.TIME));
+            assertEquals(entry.getValue(), SignalValueFormatter.hoverValues(events, ValueDisplay.TIME).get(0).value());
+        }
+        assertEquals("---", SignalValueFormatter.format(null, ValueDisplay.TIME));
+        assertEquals("---", SignalValueFormatter.format(new IEvent[0], ValueDisplay.TIME));
+    }
+
+    @Test public void timeFormattingIsLocaleIndependentAndDoesNotRoundSmallValuesToZero() {
+        Locale previous = Locale.getDefault();
+        try {
+            Locale.setDefault(Locale.GERMANY);
+            assertEquals("1.5ns", SignalValueFormatter.format(new IEvent[]{new DoubleVal(1.5e-9)}, ValueDisplay.TIME));
+            for (double value : new double[]{Double.MIN_VALUE, Double.MAX_VALUE}) {
+                String formatted = SignalValueFormatter.format(new IEvent[]{new DoubleVal(value)}, ValueDisplay.TIME);
+                int exponent = formatted.endsWith("fs") ? -15 : 0;
+                String number = formatted.substring(0, formatted.length() - (exponent == -15 ? 2 : 1));
+                assertEquals(0, java.math.BigDecimal.valueOf(value).compareTo(new java.math.BigDecimal(number).scaleByPowerOfTen(exponent)));
+            }
+        } finally { Locale.setDefault(previous); }
+    }
+
     private String hoverHex(IEvent[] events) {
         return SignalValueFormatter.hoverValues(events).stream().filter(row -> row.format().equals("hex"))
                 .findFirst().orElseThrow().value();
