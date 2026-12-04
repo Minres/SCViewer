@@ -31,7 +31,8 @@ application and as Eclipse plug-ins.
 
 - Digital and real-valued signals, with values shown at the cursor position.
 - Hexadecimal, binary, signed, and unsigned representations of bitvector values.
-- Analog-style plots using step-wise or continuous display.
+- Step-wise or continuous analog plots for bitvectors and real-valued signals.
+- Real values displayed as numeric labels or as time, with recorded values interpreted as seconds.
 - Expansion of buses into individual bit traces while retaining the bus row.
 - Unknown (`x`) and high-impedance (`z`) bit values.
 - Combination of selected single-bit tracks into a named bitvector with a chosen bit order.
@@ -52,16 +53,25 @@ application and as Eclipse plug-ins.
 - Track reordering by dragging or using navigation commands.
 - Display copies when grouping expanded bits or generators, or dragging them outside their parent.
   The original children remain under the source bus or stream.
-- Renaming of groups and combined bitvectors.
+- Per-track aliases for recorded signals, including individual bits of expanded buses.
+- Renaming of groups, separators, and combined bitvectors.
 - Saved settings for recording references, track order, groups, display formats,
-  expansion states, combined bitvectors, cursor and marker positions, and the visible time range.
+  signal aliases, expansion states, combined bitvectors, cursor and marker positions,
+  and the visible time range.
 - Layout changes that leave the original recorded data unchanged.
+
+### Appearance and time navigation
+
+- Light, Dark, and Classic waveform themes, with configurable waveform colours.
+- Automatic time-ruler units or a fixed unit from femtoseconds to seconds.
+- Cursors, markers, zoom-to-range, and horizontal scrolling with Shift+mouse wheel.
 
 ## Download and installation
 
 ### Standalone application
 
-Download [SCViewer](https://github.com/Minres/SCViewer/releases/latest):
+Download the archive for your platform from the
+[latest SCViewer release](https://github.com/Minres/SCViewer/releases/latest).
 
 Extract the archive and launch `scviewer` on Linux, `scviewer.exe` on Windows,
 or `SCViewer.app` on macOS. The standalone packages include a Java runtime.
@@ -77,7 +87,7 @@ https://minres.github.io/SCViewer/repository
 ```
 
 Select the SCViewer features you need and complete the installation. The current
-source targets Eclipse 2026-12 and Java 25; use an Eclipse installation compatible
+source targets Eclipse 2026-09 and Java 25; use an Eclipse installation compatible
 with that platform when installing the current plug-ins.
 
 ## Getting started
@@ -93,6 +103,51 @@ with that platform when installing the current plug-ins.
    **File → Load active tab settings** to restore it later.
 
 Open **Help → Help Content** for the embedded user guide.
+
+## Customize the waveform view
+
+### Signal names and track organization
+
+Select a signal in the name pane and choose **Rename** from its context menu to
+assign an alias. Clear the alias to restore the recorded name. Hover over an
+aliased name to see the original full signal path. Each displayed track has its
+own alias, so copies of the same signal can have different labels. Aliases are
+saved with the layout and leave the recording unchanged.
+
+Use **Rename** on a selected group, separator, or combined bitvector to change
+its label. Groups can contain other groups and can be collapsed while retaining
+their contents and layout.
+
+### Real-valued signals
+
+Select a real-valued signal and open **View** in the name-pane context menu, or
+right-click its value, to choose a representation:
+
+| Option | Display |
+|--------|---------|
+| Render values | Numeric or time labels along the waveform |
+| Render analog step-wise | Each sample held until the next change |
+| Render analog continuous | Samples joined with straight lines |
+| Show as number | Ordinary numeric values |
+| Show as time (seconds) | Real values interpreted as seconds, with automatic units |
+
+For time display, `1.5` becomes `1.5s` and `0.0000015` becomes `1.5us`.
+The selected format applies to the value column, hover, and waveform value
+labels. Analog plots use the original sample values. Display choices are saved
+per track; existing real tracks keep their step-wise analog appearance until
+you select another mode.
+
+### Themes and ruler units
+
+Open **Window → Preferences → SCViewer** and change **Appearance** to Light,
+Dark, or Classic. The choice updates open waveform viewers without a restart.
+Custom colours under **SCViewer → Waveform view** override the theme palette;
+**Restore Defaults** restores the active theme's colours.
+
+Right-click the time ruler to choose **Auto** or a fixed unit: **fs**, **ps**,
+**ns**, **us**, **ms**, or **s**. A fixed unit stays selected as you zoom. This
+controls timestamp labels; real values shown as time always represent seconds
+regardless of the ruler unit.
 
 ## Common keyboard shortcuts
 
