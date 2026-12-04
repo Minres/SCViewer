@@ -129,11 +129,11 @@ public class FstDbLoader implements IWaveformDbLoader, IFstDatabaseBuilder {
 	 * @see com.minres.scviewer.database.vcd.ITraceBuilder#newNet(java.lang.String, int, int)
 	 */
 	@Override
-	public void newNet(String name, int handle, int width, int direction, boolean alias) {
+	public void newNet(String name, int type, int handle, int width, int direction, boolean alias) {
 		String netName = moduleStack.isEmpty()? name: moduleStack.peek()+"."+name;
-		IWaveform signal = width==0?
-				new FstSignal<DoubleVal>(this, handle, netName, width, direction):
-					new FstSignal<BitVector>(this, handle, netName, direction, width);
+		IWaveform signal = type==3?
+				new FstSignal<DoubleVal>(this, handle, netName, type, width, direction):
+					new FstSignal<BitVector>(this, handle, netName, type, direction, width);
 		signals.add(signal);
 		pcs.firePropertyChange(IWaveformDbLoader.SIGNAL_ADDED, null, Iterables.getLast(signals));
 	}
@@ -185,6 +185,13 @@ public class FstDbLoader implements IWaveformDbLoader, IFstDatabaseBuilder {
         com.minres.scviewer.database.ReadCancellation.check();
         if (parser == null) throw new IllegalStateException("FST recording is closed");
 		if(values instanceof EventList)
-			parser.getValueChanges(id, width, timeScaleFactor, (EventList) values);
+			parser.getBitValueChanges(id, width, timeScaleFactor, (EventList) values);
+	}
+
+	public synchronized void getRealEvents(int id, int width, IEventList values) {
+        com.minres.scviewer.database.ReadCancellation.check();
+        if (parser == null) throw new IllegalStateException("FST recording is closed");
+		if(values instanceof EventList)
+			parser.getRealValueChanges(id, width, timeScaleFactor, (EventList) values);
 	}
 }

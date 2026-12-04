@@ -313,7 +313,7 @@ public class WaveformCanvas extends Canvas implements IWaveformZoom{
 		} 
 		if(factor==0)
 			factor=1;
-		else if(factor>maxFactor)
+		else if(factor>maxFactor & maxFactor!=0)
 			factor=maxFactor;
 		if(factor!=getScale() || (getMaxVisibleTime()+getMinVisibleTime()/2) != centerTime) {
 			updateScaleFactor(factor);

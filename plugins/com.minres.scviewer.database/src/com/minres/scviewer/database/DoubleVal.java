@@ -25,6 +25,10 @@ public class DoubleVal implements IEvent {
 		this.value = value;
 	}
 
+	public static IEvent fromString(int width, String s) {
+		return new DoubleVal(Double.parseDouble(s));
+	}
+
 	/**
 	 * Gets the kind.
 	 *

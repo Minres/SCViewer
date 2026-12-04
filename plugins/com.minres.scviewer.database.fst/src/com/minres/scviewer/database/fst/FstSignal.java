@@ -9,6 +9,7 @@
 package com.minres.scviewer.database.fst;
 
 import com.minres.scviewer.database.DirectionType;
+import com.minres.scviewer.database.DoubleVal;
 import com.minres.scviewer.database.EventEntry;
 import com.minres.scviewer.database.EventList;
 import com.minres.scviewer.database.HierNode;
@@ -32,15 +33,17 @@ public class FstSignal<T extends IEvent> extends HierNode implements IWaveform {
 
 	private final LazyValue<IEventList> values;
 
+	private final int type;
+	
 	public FstSignal(FstDbLoader loader, String name) {
-		this(loader, 0, name, 0, 1);
+		this(loader, 0, name, 0, 0, 1);
 	}
 
 	public FstSignal(FstDbLoader loader, int id, String name) {
-		this(loader, id,name, 0,1);
+		this(loader, id, name, 0, 0,1);
 	}
 
-	public FstSignal(FstDbLoader loader, int id, String name, int direction, int width) {
+	public FstSignal(FstDbLoader loader, int id, String name, int type, int direction, int width) {
 		super(name);
 		fullName=name;
 		this.loader=loader;
@@ -48,6 +51,7 @@ public class FstSignal<T extends IEvent> extends HierNode implements IWaveform {
 		this.direction = direction;
 		this.width=width;
 		this.values=new LazyValue<>();
+		this.type = type;
 	}
 
 	public FstSignal(FstSignal<T> o, int id, String name) {
@@ -58,6 +62,7 @@ public class FstSignal<T extends IEvent> extends HierNode implements IWaveform {
 		this.direction = 0;
 		this.width=o.width;
 		this.values=o.values;
+		this.type = 0;
 	}
 
 	@Override
@@ -72,6 +77,13 @@ public class FstSignal<T extends IEvent> extends HierNode implements IWaveform {
 
 	@Override
 	public IEventList getEvents() {
+		if(type==3)
+	        return values.get(() -> {
+	            EventList loaded = new EventList();
+	            loader.getRealEvents(id, width, loaded);
+	            return loaded;
+	        });
+		else
         return values.get(() -> {
             EventList loaded = new EventList();
             loader.getEvents(id, width, loaded);

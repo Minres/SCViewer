@@ -11,6 +11,7 @@ package com.minres.scviewer.database.fst;
 import java.io.File;
 
 import com.minres.scviewer.database.BitVector;
+import com.minres.scviewer.database.DoubleVal;
 import com.minres.scviewer.database.EventList;
 import com.minres.scviewer.database.fst.FstLibrary.HierAttr;
 import com.minres.scviewer.database.fst.FstLibrary.HierScope;
@@ -53,7 +54,7 @@ class FstFileParser {
 	    		case HT_VAR:
 	    			HierVar v =  new HierVar();
 	    			FstLibrary.getHierVar(p, v);
-	    			builder.newNet(v.name,  v.handle,  v.length, v.direction, v.is_alias!=0);
+	    			builder.newNet(v.name,  v.type, v.handle,  v.length, v.direction, v.is_alias!=0);
 	    			break;
 	    		case HT_ATTRBEGIN:
 	    			HierAttr attr =  new HierAttr();
@@ -75,7 +76,7 @@ class FstFileParser {
 	    	return false;
 	}
 
-	public synchronized void getValueChanges(final int id, final int width, long timeScale, final EventList values) {
+	public synchronized void getBitValueChanges(final int id, final int width, long timeScale, final EventList values) {
 		if (fst == null) throw new IllegalStateException("FST reader is closed");
 		FstLibrary.fstReaderClrFacProcessMaskAll(fst);
 		FstLibrary.fstReaderSetFacProcessMask(fst, id);
@@ -86,6 +87,19 @@ class FstFileParser {
 			}
 		});
 	}
+
+	public synchronized void getRealValueChanges(final int id, final int width, long timeScale, final EventList values) {
+		if (fst == null) throw new IllegalStateException("FST reader is closed");
+		FstLibrary.fstReaderClrFacProcessMaskAll(fst);
+		FstLibrary.fstReaderSetFacProcessMask(fst, id);
+		FstLibrary.iterateValueChanges(fst, new ValueChangeCallback() {
+			@Override
+			public void callback(long time, int facidx, String value) {
+				values.put(time*timeScale, DoubleVal.fromString(width, value));
+			}
+		});
+	}
+
 	public synchronized void close() {
 		if (fst != null) {
 			FstLibrary.fstReaderClose(fst);
